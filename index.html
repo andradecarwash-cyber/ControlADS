@@ -542,6 +542,29 @@ body {
   border: 1px solid #eee;
 }
 
+.venta-dia-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #eee;
+  font-size: 13px;
+  color: #333;
+}
+
+.venta-dia-desc { flex: 1; min-width: 0; }
+.venta-dia-hora { font-size: 11px; color: #999; }
+.venta-dia-precio { white-space: nowrap; color: #0a0f18; }
+
+.venta-dia-row.venta-dia-total {
+  border-bottom: none;
+  padding-bottom: 0;
+  align-items: center;
+  font-weight: 700;
+  color: #B3253D;
+}
+
 .gasto-item-row {
   display: grid;
   grid-template-columns: 1fr 80px 28px;
@@ -1149,6 +1172,130 @@ body {
   border-color: #B3253D;
 }
 
+/* Caja (pestaña Ventas) */
+.caja-card {
+  background: white;
+  border-radius: 16px;
+  padding: 16px;
+  margin: 0 20px 20px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+}
+
+.caja-totales {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.caja-total-item {
+  background: #f6f6f6;
+  border-radius: 10px;
+  padding: 10px 4px;
+  text-align: center;
+}
+
+.caja-total-item.principal { background: #f7e9ec; }
+
+.caja-total-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #999;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.caja-total-valor {
+  font-size: 16px;
+  font-weight: 700;
+  color: #333;
+  margin-top: 4px;
+}
+
+.caja-total-item.principal .caja-total-valor { color: #B3253D; }
+
+.caja-bancos {
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 12px;
+  line-height: 1.6;
+}
+
+.caja-quincena {
+  border-top: 1px solid #eee;
+  padding: 10px 0;
+  font-size: 13px;
+}
+
+.caja-quincena-titulo {
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 4px;
+}
+
+.caja-quincena-fila {
+  display: flex;
+  justify-content: space-between;
+  color: #666;
+  line-height: 1.6;
+}
+
+.caja-quincena-resultado {
+  margin-top: 4px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.caja-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid #eee;
+}
+
+.caja-item-info { flex: 1; min-width: 0; }
+.caja-item-tipo { font-size: 14px; font-weight: 700; color: #333; }
+.caja-item-fecha { font-size: 12px; color: #999; margin-top: 2px; }
+.caja-item-monto { font-size: 15px; font-weight: 700; color: #B3253D; white-space: nowrap; }
+
+.caja-item-del {
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: #c0392b;
+  text-decoration: underline;
+  padding: 2px 1px;
+  cursor: pointer;
+}
+
+.caja-tipo-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.caja-tipo-btn {
+  padding: 12px;
+  border: 2px solid #e0e0e0;
+  background: white;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: #666;
+  cursor: pointer;
+}
+
+.caja-tipo-btn.activo {
+  border-color: #B3253D;
+  background: #f7e9ec;
+  color: #B3253D;
+}
+
 .goal-actual {
   display: flex;
   align-items: center;
@@ -1394,6 +1541,9 @@ body {
     
     <div class="section-header">Ventas Registradas Hoy</div>
     <div id="listaVentasHoy" style="padding: 0 20px 20px;"></div>
+
+    <div class="section-header">Caja</div>
+    <div id="panelCaja"></div>
   </div>
 </div>
 
@@ -1667,7 +1817,7 @@ body {
       </div>
       <button class="btn btn-primary" onclick="descargarReporteCSV()">Descargar reporte (Excel)</button>
       <div class="hint" style="margin: 0 0 14px;">
-        Para administración: archivo con ventas, gastos, nómina y anticipos de todos los meses, listo para abrir en Excel. Envíalo como archivo adjunto.
+        Para administración: archivo con ventas, gastos, nómina, anticipos y caja de todos los meses, listo para abrir en Excel. Envíalo como archivo adjunto.
       </div>
       <button class="btn btn-primary" onclick="exportarDatos()">Exportar Datos</button>
       <button class="btn btn-secondary" onclick="importarDatos()">Importar Datos</button>
@@ -1795,6 +1945,7 @@ let yearActual = new Date().getFullYear();
 let datos = {};
 let tabActual = 'ventas';
 let anticipos = []; // ledger de anticipos/adelantos de clientes, independiente del mes
+let caja = []; // dinero que se va poniendo en la caja: { id, tipo: 'efectivo'|'transferencia', banco, monto, fecha 'YYYY-MM-DD' }
 let catalogoServicios = [
   { id: 'bronce', nombre: 'Bronce', precio: 20 }
 ];
@@ -2152,11 +2303,12 @@ function generarDias() {
         <div>
           <div class="field-label" style="display:flex; justify-content:space-between; align-items:center;">
             <span>Ingreso</span>
-            <span id="notaVentasIngreso_${dia}" style="font-size:11px; color:#B3253D; font-weight:600;">${(data.ventasDetalle && data.ventasDetalle.length) ? `${data.ventasDetalle.length} venta(s)` : ''}</span>
+            <span class="detalle-toggle" id="notaVentasIngreso_${dia}" onclick="toggleDetalleVentas(${dia})">${(data.ventasDetalle && data.ventasDetalle.length) ? `${data.ventasDetalle.length} venta(s)` : ''}</span>
           </div>
-          <input type="number" class="field-input" id="ingreso_${dia}" 
+          <input type="number" class="field-input" id="ingreso_${dia}"
                  value="${data.ingreso || ''}" placeholder="$0.00" step="0.01"
                  oninput="actualizarDia(${dia})" ${(data.ventasDetalle && data.ventasDetalle.length) ? 'readonly' : ''}>
+          <div class="gastos-detalle" id="ventasDetalleDia_${dia}" style="display:none;"></div>
         </div>
         
         <div>
@@ -2866,6 +3018,7 @@ function exportarDatos() {
     operarios: operarios,
     metas: metas,
     anticipos: anticipos,
+    caja: caja,
     catalogoServicios: catalogoServicios,
     catalogoVehiculos: catalogoVehiculos
   };
@@ -2979,6 +3132,17 @@ function descargarReporteCSV() {
         [a.cliente, a.servicio].filter(Boolean).join(' - '), '', detalle, '', a.montoAnticipo || 0]);
     });
 
+  // Caja: efectivo y transferencias registrados (con banco en la descripción)
+  [...caja]
+    .filter(c => c.fecha)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+    .forEach(c => {
+      const f = new Date(c.fecha + 'T00:00:00');
+      filas.push([c.fecha, MESES[f.getMonth()], getQuincena(f.getDate()),
+        c.tipo === 'efectivo' ? 'Caja - Efectivo' : 'Caja - Transferencia',
+        c.tipo === 'efectivo' ? '' : (c.banco || ''), '', '', '', parseFloat(c.monto) || 0]);
+    });
+
   if (filas.length === 1) {
     mostrarToast('No hay datos para el reporte', 'error');
     return;
@@ -3080,7 +3244,17 @@ function importarDatos() {
       guardarAnticipos();
       renderAnticipos();
     }
-    
+
+    // Importar caja si existe (se combina con lo ya registrado, sin duplicar por id)
+    if (importData.caja && Array.isArray(importData.caja)) {
+      const idsCaja = new Set(caja.map(c => c.id));
+      importData.caja.forEach(c => {
+        if (!idsCaja.has(c.id)) caja.push(c);
+      });
+      guardarCaja();
+      renderCaja();
+    }
+
     // Importar catálogo de servicios y tipos de vehículo si existen
     if (importData.catalogoServicios) {
       catalogoServicios = importData.catalogoServicios;
@@ -3437,6 +3611,189 @@ function actualizarMetas() {
 }
 
 // ANTICIPOS DE CLIENTES
+// ===== CAJA: dinero que se va poniendo en la caja (efectivo con su fecha, o transferencia con su banco) =====
+const BANCOS_SUGERIDOS = ['Cuscatlán', 'Agrícola', 'Davivienda', 'BAC', 'Hipotecario', 'Promerica', 'Industrial', 'Atlántida', 'Azul'];
+
+function cargarCaja() {
+  try {
+    const guardada = localStorage.getItem('andrade_caja');
+    caja = guardada ? JSON.parse(guardada) : [];
+    if (!Array.isArray(caja)) caja = [];
+  } catch (e) {
+    caja = [];
+  }
+}
+
+function guardarCaja() {
+  localStorage.setItem('andrade_caja', JSON.stringify(caja));
+}
+
+// Fecha local en formato YYYY-MM-DD (sin pasar por UTC, que de noche cambia el día)
+function fechaLocalISO(f) {
+  return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+}
+
+function cajaPerteneceAMes(c, anio, mes) {
+  if (!c.fecha) return false;
+  const d = new Date(c.fecha + 'T00:00:00');
+  return d.getFullYear() === anio && d.getMonth() === mes;
+}
+
+function formatoFechaCaja(fecha) {
+  const d = new Date(fecha + 'T00:00:00');
+  return `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3).toLowerCase()}`;
+}
+
+function renderCaja() {
+  const cont = document.getElementById('panelCaja');
+  if (!cont) return;
+
+  const delMes = caja.filter(c => cajaPerteneceAMes(c, yearActual, mesActual));
+  const suma = lista => lista.reduce((s, c) => s + (parseFloat(c.monto) || 0), 0);
+  const efectivo = suma(delMes.filter(c => c.tipo === 'efectivo'));
+  const transferencias = delMes.filter(c => c.tipo === 'transferencia');
+  const totalTransf = suma(transferencias);
+
+  // Transferencias agrupadas por banco (sin distinguir mayúsculas ni tildes)
+  const porBanco = {};
+  transferencias.forEach(c => {
+    const k = normalizarTexto(c.banco || 'sin banco');
+    if (!porBanco[k]) porBanco[k] = { nombre: c.banco || 'Sin banco', total: 0 };
+    porBanco[k].total += parseFloat(c.monto) || 0;
+  });
+  const bancosHTML = Object.values(porBanco).length
+    ? `<div class="caja-bancos">${Object.values(porBanco).map(b => `${b.nombre}: <strong>$${b.total.toFixed(2)}</strong>`).join('<br>')}</div>`
+    : '';
+
+  // Ventas vs. lo registrado en caja, por quincena del mes que se está viendo
+  const quincenasHTML = [1, 2].map(q => {
+    const { inicio, fin } = rangoQuincena(q);
+    let ventas = 0;
+    for (let dia = inicio; dia <= fin; dia++) {
+      const d = datos[dia];
+      if (d && d.abierto) ventas += d.ingreso || 0;
+    }
+    const enCaja = suma(delMes.filter(c => {
+      const dia = new Date(c.fecha + 'T00:00:00').getDate();
+      return dia >= inicio && dia <= fin;
+    }));
+    const dif = ventas - enCaja;
+    let resultado;
+    if (Math.abs(dif) < 0.005) resultado = '<span style="color:#4caf50;">Al día</span>';
+    else if (dif > 0) resultado = `<span style="color:#B3253D;">Faltan $${dif.toFixed(2)} por registrar</span>`;
+    else resultado = `<span style="color:#999;">Registraste $${Math.abs(dif).toFixed(2)} de más</span>`;
+    return `
+      <div class="caja-quincena">
+        <div class="caja-quincena-titulo">Quincena ${q === 1 ? '1' : '2'} (${inicio}-${fin})</div>
+        <div class="caja-quincena-fila"><span>Ventas</span><span>$${ventas.toFixed(2)}</span></div>
+        <div class="caja-quincena-fila"><span>Registrado en caja</span><span>$${enCaja.toFixed(2)}</span></div>
+        <div class="caja-quincena-resultado">${resultado}</div>
+      </div>`;
+  }).join('');
+
+  const ordenados = [...delMes].sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.id).localeCompare(String(a.id)));
+  const listaHTML = ordenados.map(c => `
+    <div class="caja-item">
+      <div class="caja-item-info">
+        <div class="caja-item-tipo">${c.tipo === 'efectivo' ? 'Efectivo' : 'Transferencia' + (c.banco ? ' · ' + c.banco : '')}</div>
+        <div class="caja-item-fecha">${formatoFechaCaja(c.fecha)}</div>
+      </div>
+      <div class="caja-item-monto">$${(parseFloat(c.monto) || 0).toFixed(2)}</div>
+      <button class="caja-item-del" onclick="eliminarCaja('${c.id}')">Quitar</button>
+    </div>`).join('');
+
+  cont.innerHTML = `
+    <div class="caja-card">
+      <div class="caja-totales">
+        <div class="caja-total-item"><div class="caja-total-label">Efectivo</div><div class="caja-total-valor">$${efectivo.toFixed(2)}</div></div>
+        <div class="caja-total-item"><div class="caja-total-label">Transferencias</div><div class="caja-total-valor">$${totalTransf.toFixed(2)}</div></div>
+        <div class="caja-total-item principal"><div class="caja-total-label">Total</div><div class="caja-total-valor">$${(efectivo + totalTransf).toFixed(2)}</div></div>
+      </div>
+      ${bancosHTML}
+      <button class="gastos-add-btn" style="width:100%; margin-bottom:6px;" onclick="agregarCaja()">+ Agregar a caja</button>
+      ${quincenasHTML}
+      ${listaHTML || '<div style="text-align:center; padding:16px 0 4px; color:#999; font-size:13px;">Nada registrado en caja este mes</div>'}
+    </div>`;
+}
+
+// Formulario para agregar dinero a la caja: efectivo (con fecha) o transferencia (con banco y fecha)
+function agregarCaja() {
+  const hoy = new Date();
+  const fechaInicial = (hoy.getFullYear() === yearActual && hoy.getMonth() === mesActual)
+    ? fechaLocalISO(hoy)
+    : fechaLocalISO(new Date(yearActual, mesActual, 1));
+
+  const usados = caja.map(c => c.banco).filter(Boolean);
+  const sugerencias = [...new Set([...usados, ...BANCOS_SUGERIDOS])];
+
+  _modalRender(`
+    <div class="modal-title">Agregar a caja</div>
+    <div class="caja-tipo-toggle">
+      <button type="button" class="caja-tipo-btn activo" id="cajaTipoEfectivo">Efectivo</button>
+      <button type="button" class="caja-tipo-btn" id="cajaTipoTransferencia">Transferencia</button>
+    </div>
+    <div id="cajaBancoWrap" style="display:none;">
+      <div class="modal-field-label">Banco</div>
+      <input type="text" class="modal-field-input" id="cajaBanco" list="cajaBancosLista" placeholder="Ej. Cuscatlán" autocomplete="off">
+      <datalist id="cajaBancosLista">${sugerencias.map(b => `<option value="${b}"></option>`).join('')}</datalist>
+    </div>
+    <div class="modal-field-label">Monto</div>
+    <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="cajaMonto" placeholder="0.00">
+    <div class="modal-field-label">Fecha</div>
+    <input type="date" class="modal-field-input" id="cajaFecha" value="${fechaInicial}">
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Cancelar</button>
+      <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">Guardar</button>
+    </div>
+  `);
+
+  let tipo = 'efectivo';
+  const btnEf = document.getElementById('cajaTipoEfectivo');
+  const btnTr = document.getElementById('cajaTipoTransferencia');
+  const elegirTipo = t => {
+    tipo = t;
+    btnEf.classList.toggle('activo', t === 'efectivo');
+    btnTr.classList.toggle('activo', t === 'transferencia');
+    document.getElementById('cajaBancoWrap').style.display = t === 'transferencia' ? 'block' : 'none';
+  };
+  btnEf.onclick = () => elegirTipo('efectivo');
+  btnTr.onclick = () => elegirTipo('transferencia');
+
+  document.getElementById('modalBtnCancelar').onclick = cerrarModal;
+  document.getElementById('modalBtnConfirmar').onclick = () => {
+    const monto = parseFloat(document.getElementById('cajaMonto').value);
+    const banco = document.getElementById('cajaBanco').value.trim();
+    const fecha = document.getElementById('cajaFecha').value;
+    if (isNaN(monto) || monto <= 0) { mostrarToast('Ingresa un monto válido', 'error'); return; }
+    if (!fecha) { mostrarToast('Elige la fecha', 'error'); return; }
+    if (tipo === 'transferencia' && !banco) { mostrarToast('Indica el banco', 'error'); return; }
+
+    caja.push({
+      id: 'caja_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      tipo: tipo,
+      banco: tipo === 'transferencia' ? banco : '',
+      monto: Math.round(monto * 100) / 100,
+      fecha: fecha
+    });
+    guardarCaja();
+    cerrarModal();
+    renderCaja();
+    mostrarToast('Agregado a caja');
+  };
+}
+
+async function eliminarCaja(id) {
+  const c = caja.find(x => x.id === id);
+  if (!c) return;
+  const ok = await modalConfirmar('Quitar de caja',
+    `¿Quitar $${(parseFloat(c.monto) || 0).toFixed(2)} (${c.tipo === 'efectivo' ? 'efectivo' : 'transferencia' + (c.banco ? ' ' + c.banco : '')}, ${formatoFechaCaja(c.fecha)})?`,
+    'Quitar', true);
+  if (!ok) return;
+  caja = caja.filter(x => x.id !== id);
+  guardarCaja();
+  renderCaja();
+}
+
 function cargarAnticipos() {
   const guardados = localStorage.getItem('andrade_anticipos');
   if (guardados) {
@@ -3919,6 +4276,7 @@ function actualizarVistaVentasHoy(dia) {
   document.getElementById('ventasHoyTotal').textContent = `$${total.toFixed(2)}`;
   document.getElementById('ventasHoyCount').textContent = ventas.length;
   renderListaVentasHoy();
+  renderCaja(); // la comparación de ventas vs. caja depende de las ventas del mes
 }
 
 function servicioCardHTML(s) {
@@ -4123,8 +4481,49 @@ function sincronizarCamposDia(dia) {
   
   const notaEl = document.getElementById(`notaVentasIngreso_${dia}`);
   if (notaEl) notaEl.textContent = tieneVentas ? `${d.ventasDetalle.length} venta(s)` : '';
-  
+
+  // Si la lista de ventas de ese día está desplegada, mantenerla al día (o cerrarla si ya no hay ventas)
+  const contVentas = document.getElementById(`ventasDetalleDia_${dia}`);
+  if (contVentas && contVentas.style.display !== 'none') {
+    if (tieneVentas) renderVentasDetalleDia(dia);
+    else contVentas.style.display = 'none';
+  }
+
   actualizarScore(dia);
+}
+
+// Despliega/oculta la lista de ventas de un día dentro de su tarjeta en la pestaña Días (solo lectura;
+// para borrar una venta se usa la pestaña Ventas)
+function toggleDetalleVentas(dia) {
+  const cont = document.getElementById(`ventasDetalleDia_${dia}`);
+  if (!cont) return;
+  if (cont.style.display !== 'none') {
+    cont.style.display = 'none';
+    return;
+  }
+  if (!datos[dia] || !datos[dia].ventasDetalle || datos[dia].ventasDetalle.length === 0) return;
+  cont.style.display = 'block';
+  renderVentasDetalleDia(dia);
+}
+
+function renderVentasDetalleDia(dia) {
+  const cont = document.getElementById(`ventasDetalleDia_${dia}`);
+  if (!cont) return;
+  const ventas = (datos[dia] && datos[dia].ventasDetalle) || [];
+  const total = ventas.reduce((s, v) => s + (parseFloat(v.precio) || 0), 0);
+  cont.innerHTML = ventas.map(v => `
+    <div class="venta-dia-row">
+      <span class="venta-dia-desc">
+        <strong>${v.servicio}</strong>${v.vehiculo ? ` · ${v.vehiculo}` : ''}${v.notaVehiculo ? ` — ${v.notaVehiculo}` : ''}
+        ${v.hora ? `<br><span class="venta-dia-hora">${v.hora}</span>` : ''}
+      </span>
+      <strong class="venta-dia-precio">$${(parseFloat(v.precio) || 0).toFixed(2)}</strong>
+    </div>
+  `).join('') + `
+    <div class="venta-dia-row venta-dia-total">
+      <span>Total (${ventas.length})</span>
+      <strong>$${total.toFixed(2)}</strong>
+    </div>`;
 }
 
 function renderListaVentasHoy() {
@@ -4267,7 +4666,8 @@ window.onload = function() {
   cargarMetas();
   cargarCatalogoVentas();
   cargarAnticipos();
-  
+  cargarCaja();
+
   // Establecer mes actual en el selector
   document.getElementById('mesSelector').value = mesActual;
   actualizarHeaderMes();
