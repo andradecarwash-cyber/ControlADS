@@ -225,7 +225,7 @@ body {
   right: 0;
   background: white;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
   z-index: 1000;
   padding: 8px 0 8px 0;
@@ -1541,9 +1541,17 @@ body {
     
     <div class="section-header">Ventas Registradas Hoy</div>
     <div id="listaVentasHoy" style="padding: 0 20px 20px;"></div>
+  </div>
+</div>
 
+<!-- TAB: CAJA Y PAGOS -->
+<div id="tab-caja" class="tab-content">
+  <div class="dashboard">
     <div class="section-header">Caja</div>
     <div id="panelCaja"></div>
+
+    <div class="section-header">Pagos</div>
+    <div id="panelPagos"></div>
   </div>
 </div>
 
@@ -1817,7 +1825,7 @@ body {
       </div>
       <button class="btn btn-primary" onclick="descargarReporteCSV()">Descargar reporte (Excel)</button>
       <div class="hint" style="margin: 0 0 14px;">
-        Para administración: archivo con ventas, gastos, nómina, anticipos y caja de todos los meses, listo para abrir en Excel. Envíalo como archivo adjunto.
+        Para administración: archivo con ventas, gastos, nómina, anticipos, caja y pagos de todos los meses, listo para abrir en Excel. Envíalo como archivo adjunto.
       </div>
       <button class="btn btn-primary" onclick="exportarDatos()">Exportar Datos</button>
       <button class="btn btn-secondary" onclick="importarDatos()">Importar Datos</button>
@@ -1847,13 +1855,17 @@ body {
     <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v18l-3-2-3 2-3-2-3 2V2z"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/></svg></div>
     <div class="nav-label">Ventas</div>
   </button>
-  <button class="nav-item" onclick="cambiarTab('resumen')">
-    <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 6"/><polyline points="15 6 21 6 21 12"/></svg></div>
-    <div class="nav-label">Resumen</div>
+  <button class="nav-item" onclick="cambiarTab('caja')">
+    <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><circle cx="12" cy="14.5" r="1.8"/></svg></div>
+    <div class="nav-label">Caja</div>
   </button>
   <button class="nav-item" onclick="cambiarTab('dias')">
     <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg></div>
     <div class="nav-label">Días</div>
+  </button>
+  <button class="nav-item" onclick="cambiarTab('resumen')">
+    <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 6"/><polyline points="15 6 21 6 21 12"/></svg></div>
+    <div class="nav-label">Resumen</div>
   </button>
   <button class="nav-item" onclick="cambiarTab('ajustes')">
     <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor" stroke="none"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="16" cy="12" r="2" fill="currentColor" stroke="none"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="7" cy="18" r="2" fill="currentColor" stroke="none"/></svg></div>
@@ -1946,6 +1958,7 @@ let datos = {};
 let tabActual = 'ventas';
 let anticipos = []; // ledger de anticipos/adelantos de clientes, independiente del mes
 let caja = []; // dinero que se va poniendo en la caja: { id, tipo: 'efectivo'|'transferencia', banco, monto, fecha 'YYYY-MM-DD' }
+let pagos = []; // pagos hechos: { id, categoria: 'empleados'|'publicidad'|'otros', concepto, monto, fecha 'YYYY-MM-DD' }
 let catalogoServicios = [
   { id: 'bronce', nombre: 'Bronce', precio: 20 }
 ];
@@ -2038,6 +2051,8 @@ function cambiarMes() {
   if (tabActual === 'ventas') {
     renderTabVentas();
   }
+  renderCaja();
+  renderPagos();
 }
 
 function actualizarHeaderMes() {
@@ -2179,7 +2194,7 @@ function cambiarTab(tab) {
   document.getElementById(`tab-${tab}`).classList.add('active');
   
   // Activate the clicked nav item
-  const tabs = ['ventas', 'resumen', 'dias', 'ajustes'];
+  const tabs = ['ventas', 'caja', 'dias', 'resumen', 'ajustes'];
   const index = tabs.indexOf(tab);
   if (index !== -1) {
     document.querySelectorAll('.nav-item')[index].classList.add('active');
@@ -2200,6 +2215,10 @@ function cambiarTab(tab) {
   } else if (tab === 'dias') {
     // Scroll al día de hoy cuando se abre la pestaña Días
     scrollAlDiaDeHoy();
+  } else if (tab === 'caja') {
+    renderCaja();
+    renderPagos();
+    window.scrollTo(0, 0);
   } else if (tab === 'ajustes') {
     renderAnticipos();
     window.scrollTo(0, 0);
@@ -2438,7 +2457,12 @@ function generarResumenQuincenas() {
     }
     
     const nomina = Object.values(pagoPorOperario).reduce((s, p) => s + p.pago, 0);
-    const ganancia = ventas - gastos - nomina;
+    // Pagos registrados: publicidad y otros restan de la ganancia; los de empleados ya están en la
+    // nómina calculada, así que solo se muestran (si no, se descontarían dos veces)
+    const pagosQ = pagosDeQuincena(q);
+    const pagosOtros = sumaPagos(pagosQ.filter(p => p.categoria !== 'empleados'));
+    const pagadoEmpleados = sumaPagos(pagosQ.filter(p => p.categoria === 'empleados'));
+    const ganancia = ventas - gastos - nomina - pagosOtros;
     const pct = (ventas / META_QUINCENAL * 100).toFixed(0);
     
     const filasOperarios = operarios
@@ -2481,6 +2505,16 @@ function generarResumenQuincenas() {
         <span>Nómina Total</span>
         <span>$${nomina.toFixed(0)}</span>
       </div>
+      ${pagadoEmpleados > 0 ? `
+      <div class="payroll-row" style="font-size:12px; opacity:0.85;">
+        <span>Pagado a empleados</span>
+        <span>$${pagadoEmpleados.toFixed(0)}</span>
+      </div>` : ''}
+      ${pagosOtros > 0 ? `
+      <div class="payroll-row">
+        <span>Publicidad y otros pagos</span>
+        <span>$${pagosOtros.toFixed(0)}</span>
+      </div>` : ''}
       <div class="payroll-row total">
         <span>Ganancia Neta</span>
         <span style="color: ${ganancia >= 0 ? '#8BC34A' : '#F44336'}">$${ganancia.toFixed(0)}</span>
@@ -2728,7 +2762,9 @@ function actualizarTotales() {
   });
   
   const nominaTotal = Object.values(pagoPorOperario).reduce((s, p) => s + p.pago, 0);
-  const gananciaTotal = ingresoTotal - gastosTotal - nominaTotal;
+  // Publicidad y otros pagos del mes también restan (los de empleados ya van dentro de la nómina)
+  const pagosOtrosMes = sumaPagos(pagosDelMes().filter(p => p.categoria !== 'empleados'));
+  const gananciaTotal = ingresoTotal - gastosTotal - nominaTotal - pagosOtrosMes;
   
   document.getElementById('ingresoTotal').textContent = `$${ingresoTotal.toFixed(0)}`;
   document.getElementById('gananciaTotal').textContent = `$${gananciaTotal.toFixed(0)}`;
@@ -3019,6 +3055,7 @@ function exportarDatos() {
     metas: metas,
     anticipos: anticipos,
     caja: caja,
+    pagos: pagos,
     catalogoServicios: catalogoServicios,
     catalogoVehiculos: catalogoVehiculos
   };
@@ -3143,6 +3180,16 @@ function descargarReporteCSV() {
         c.tipo === 'efectivo' ? '' : (c.banco || ''), '', '', '', parseFloat(c.monto) || 0]);
     });
 
+  // Pagos: empleados, publicidad y otros (la fecha decide la quincena)
+  [...pagos]
+    .filter(p => p.fecha)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+    .forEach(p => {
+      const f = new Date(p.fecha + 'T00:00:00');
+      filas.push([p.fecha, MESES[f.getMonth()], getQuincena(f.getDate()),
+        `Pago - ${CATEGORIAS_PAGO[p.categoria] || 'Otros'}`, p.concepto || '', '', '', '', parseFloat(p.monto) || 0]);
+    });
+
   if (filas.length === 1) {
     mostrarToast('No hay datos para el reporte', 'error');
     return;
@@ -3253,6 +3300,16 @@ function importarDatos() {
       });
       guardarCaja();
       renderCaja();
+    }
+
+    // Importar pagos si existen (se combinan con lo ya registrado, sin duplicar por id)
+    if (importData.pagos && Array.isArray(importData.pagos)) {
+      const idsPagos = new Set(pagos.map(p => p.id));
+      importData.pagos.forEach(p => {
+        if (!idsPagos.has(p.id)) pagos.push(p);
+      });
+      guardarPagos();
+      renderPagos();
     }
 
     // Importar catálogo de servicios y tipos de vehículo si existen
@@ -3682,12 +3739,22 @@ function renderCaja() {
     if (Math.abs(dif) < 0.005) resultado = '<span style="color:#4caf50;">Al día</span>';
     else if (dif > 0) resultado = `<span style="color:#B3253D;">Faltan $${dif.toFixed(2)} por registrar</span>`;
     else resultado = `<span style="color:#999;">Registraste $${Math.abs(dif).toFixed(2)} de más</span>`;
+    // Los pagos (empleados, publicidad, otros) de esa quincena salen de lo que hay en caja
+    const pagosQ = sumaPagos(pagosDeQuincena(q));
+    const filaPagos = pagosQ > 0
+      ? `<div class="caja-quincena-fila"><span>Pagos de la quincena</span><span>- $${pagosQ.toFixed(2)}</span></div>`
+      : '';
+    const quedaEnCaja = pagosQ > 0
+      ? `<div class="caja-quincena-resultado" style="color:#333;">Queda en caja ${(enCaja - pagosQ) < 0 ? '-' : ''}$${Math.abs(enCaja - pagosQ).toFixed(2)}</div>`
+      : '';
     return `
       <div class="caja-quincena">
         <div class="caja-quincena-titulo">Quincena ${q === 1 ? '1' : '2'} (${inicio}-${fin})</div>
         <div class="caja-quincena-fila"><span>Ventas</span><span>$${ventas.toFixed(2)}</span></div>
         <div class="caja-quincena-fila"><span>Registrado en caja</span><span>$${enCaja.toFixed(2)}</span></div>
+        ${filaPagos}
         <div class="caja-quincena-resultado">${resultado}</div>
+        ${quedaEnCaja}
       </div>`;
   }).join('');
 
@@ -3780,6 +3847,231 @@ function agregarCaja() {
     renderCaja();
     mostrarToast('Agregado a caja');
   };
+}
+
+// ===== PAGOS: empleados (15 y fin de mes), publicidad y otros. Se descuentan de la quincena de su fecha =====
+const CATEGORIAS_PAGO = { empleados: 'Empleados', publicidad: 'Publicidad', otros: 'Otros' };
+const CONCEPTOS_PAGO_SUGERIDOS = { publicidad: ['Meta Ads', 'TikTok Ads', 'Material impreso'], otros: [] };
+
+function cargarPagos() {
+  try {
+    const guardados = localStorage.getItem('andrade_pagos');
+    pagos = guardados ? JSON.parse(guardados) : [];
+    if (!Array.isArray(pagos)) pagos = [];
+  } catch (e) {
+    pagos = [];
+  }
+}
+
+function guardarPagos() {
+  localStorage.setItem('andrade_pagos', JSON.stringify(pagos));
+}
+
+const sumaPagos = lista => lista.reduce((s, p) => s + (parseFloat(p.monto) || 0), 0);
+
+function pagosDelMes() {
+  return pagos.filter(p => {
+    if (!p.fecha) return false;
+    const d = new Date(p.fecha + 'T00:00:00');
+    return d.getFullYear() === yearActual && d.getMonth() === mesActual;
+  });
+}
+
+// Pagos del mes visto que caen en la quincena q (día 1-15 = quincena 1, 16-fin = quincena 2)
+function pagosDeQuincena(q) {
+  const { inicio, fin } = rangoQuincena(q);
+  return pagosDelMes().filter(p => {
+    const dia = new Date(p.fecha + 'T00:00:00').getDate();
+    return dia >= inicio && dia <= fin;
+  });
+}
+
+// Nómina calculada (días trabajados x pago del día) de una quincena; opcionalmente de un solo empleado
+function nominaQuincena(q, opId) {
+  const { inicio, fin } = rangoQuincena(q);
+  let total = 0;
+  for (let dia = inicio; dia <= fin; dia++) {
+    const d = datos[dia];
+    if (!d || !d.abierto) continue;
+    operarios.forEach(op => {
+      if (opId && op.id !== opId) return;
+      if (d[op.id]) total += pagoDelDia(dia, op.id);
+    });
+  }
+  return total;
+}
+
+function refrescarPantallasPorPagos() {
+  renderPagos();
+  renderCaja();
+  actualizarTotales();
+  generarResumenQuincenas();
+}
+
+function renderPagos() {
+  const cont = document.getElementById('panelPagos');
+  if (!cont) return;
+
+  const delMes = pagosDelMes();
+  const porCategoria = c => sumaPagos(delMes.filter(p => p.categoria === c));
+
+  const quincenasHTML = [1, 2].map(q => {
+    const lista = pagosDeQuincena(q);
+    const nomina = nominaQuincena(q);
+    const pagadoEmpleados = sumaPagos(lista.filter(p => p.categoria === 'empleados'));
+    const otros = sumaPagos(lista.filter(p => p.categoria !== 'empleados'));
+    const filas = [];
+    if (nomina > 0) filas.push(['Nómina calculada', nomina]);
+    if (pagadoEmpleados > 0) filas.push(['Pagado a empleados', pagadoEmpleados]);
+    if (otros > 0) filas.push(['Publicidad y otros', otros]);
+    filas.push(['Total pagos', sumaPagos(lista)]);
+
+    let resultado = '';
+    if (nomina > 0 || pagadoEmpleados > 0) {
+      const dif = nomina - pagadoEmpleados;
+      if (Math.abs(dif) < 0.005) resultado = '<span style="color:#4caf50;">Nómina al día</span>';
+      else if (dif > 0) resultado = `<span style="color:#B3253D;">Falta pagar $${dif.toFixed(2)} de nómina</span>`;
+      else resultado = `<span style="color:#999;">Pagaste $${Math.abs(dif).toFixed(2)} de más en nómina</span>`;
+    }
+    return `
+      <div class="caja-quincena">
+        <div class="caja-quincena-titulo">Quincena ${q} · ${q === 1 ? 'pago del 15' : 'pago de fin de mes'}</div>
+        ${filas.map(([etq, val]) => `<div class="caja-quincena-fila"><span>${etq}</span><span>$${val.toFixed(2)}</span></div>`).join('')}
+        ${resultado ? `<div class="caja-quincena-resultado">${resultado}</div>` : ''}
+      </div>`;
+  }).join('');
+
+  const ordenados = [...delMes].sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.id).localeCompare(String(a.id)));
+  const listaHTML = ordenados.map(p => `
+    <div class="caja-item">
+      <div class="caja-item-info">
+        <div class="caja-item-tipo">${p.concepto}</div>
+        <div class="caja-item-fecha">${CATEGORIAS_PAGO[p.categoria] || 'Otros'} · ${formatoFechaCaja(p.fecha)}</div>
+      </div>
+      <div class="caja-item-monto">$${(parseFloat(p.monto) || 0).toFixed(2)}</div>
+      <button class="caja-item-del" onclick="eliminarPago('${p.id}')">Quitar</button>
+    </div>`).join('');
+
+  cont.innerHTML = `
+    <div class="caja-card">
+      <div class="caja-totales" style="grid-template-columns: repeat(4, 1fr);">
+        <div class="caja-total-item"><div class="caja-total-label">Empleados</div><div class="caja-total-valor" style="font-size:14px;">$${porCategoria('empleados').toFixed(0)}</div></div>
+        <div class="caja-total-item"><div class="caja-total-label">Publicidad</div><div class="caja-total-valor" style="font-size:14px;">$${porCategoria('publicidad').toFixed(0)}</div></div>
+        <div class="caja-total-item"><div class="caja-total-label">Otros</div><div class="caja-total-valor" style="font-size:14px;">$${porCategoria('otros').toFixed(0)}</div></div>
+        <div class="caja-total-item principal"><div class="caja-total-label">Total</div><div class="caja-total-valor" style="font-size:14px;">$${sumaPagos(delMes).toFixed(0)}</div></div>
+      </div>
+      <button class="gastos-add-btn" style="width:100%; margin-bottom:6px;" onclick="agregarPago()">+ Agregar pago</button>
+      ${quincenasHTML}
+      ${listaHTML || '<div style="text-align:center; padding:16px 0 4px; color:#999; font-size:13px;">Sin pagos registrados este mes</div>'}
+    </div>`;
+}
+
+// Formulario de pago: categoría, concepto, monto y fecha. La fecha decide de qué quincena se descuenta
+function agregarPago() {
+  const hoy = new Date();
+  const ultimoDia = new Date(yearActual, mesActual + 1, 0).getDate();
+  // Por defecto el próximo día de pago: el 15, o fin de mes si ya pasó el 15 de este mes
+  const diaInicial = (hoy.getFullYear() === yearActual && hoy.getMonth() === mesActual && hoy.getDate() > 15) ? ultimoDia : 15;
+  const fechaInicial = fechaLocalISO(new Date(yearActual, mesActual, diaInicial));
+
+  _modalRender(`
+    <div class="modal-title">Agregar pago</div>
+    <div class="caja-tipo-toggle" style="grid-template-columns: repeat(3, 1fr);">
+      <button type="button" class="caja-tipo-btn activo" id="pagoCatEmpleados">Empleados</button>
+      <button type="button" class="caja-tipo-btn" id="pagoCatPublicidad">Publicidad</button>
+      <button type="button" class="caja-tipo-btn" id="pagoCatOtros">Otros</button>
+    </div>
+    <div class="modal-field-label">Concepto</div>
+    <input type="text" class="modal-field-input" id="pagoConcepto" list="pagoConceptosLista" placeholder="Ej. René" autocomplete="off">
+    <datalist id="pagoConceptosLista"></datalist>
+    <div class="modal-field-label">Monto</div>
+    <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="pagoMonto" placeholder="0.00">
+    <div id="pagoHintNomina" style="font-size:12px; color:#B3253D; margin-top:4px;"></div>
+    <div class="modal-field-label">Fecha</div>
+    <input type="date" class="modal-field-input" id="pagoFecha" value="${fechaInicial}">
+    <div id="pagoHintQuincena" style="font-size:12px; color:#999; margin-top:4px;"></div>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Cancelar</button>
+      <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">Guardar</button>
+    </div>
+  `);
+
+  let categoria = 'empleados';
+  let montoAutocompletado = false;
+  const el = id => document.getElementById(id);
+
+  const refrescar = () => {
+    const fecha = el('pagoFecha').value;
+    const f = fecha ? new Date(fecha + 'T00:00:00') : null;
+    el('pagoHintQuincena').textContent = f ? `Se descuenta de la Quincena ${getQuincena(f.getDate())}` : '';
+    el('pagoHintNomina').textContent = '';
+    if (categoria === 'empleados' && f && f.getFullYear() === yearActual && f.getMonth() === mesActual) {
+      const nombre = normalizarTexto(el('pagoConcepto').value.trim());
+      const op = operarios.find(o => normalizarTexto(o.nombre) === nombre);
+      if (op) {
+        const q = getQuincena(f.getDate());
+        const nomina = nominaQuincena(q, op.id);
+        el('pagoHintNomina').textContent = `Nómina calculada de ${op.nombre} en la quincena ${q}: $${nomina.toFixed(2)}`;
+        if (nomina > 0 && (el('pagoMonto').value === '' || montoAutocompletado)) {
+          el('pagoMonto').value = nomina.toFixed(2);
+          montoAutocompletado = true;
+        }
+      }
+    }
+  };
+
+  const elegirCategoria = c => {
+    categoria = c;
+    el('pagoCatEmpleados').classList.toggle('activo', c === 'empleados');
+    el('pagoCatPublicidad').classList.toggle('activo', c === 'publicidad');
+    el('pagoCatOtros').classList.toggle('activo', c === 'otros');
+    const sugeridos = c === 'empleados' ? operarios.filter(o => o.activo).map(o => o.nombre) : (CONCEPTOS_PAGO_SUGERIDOS[c] || []);
+    el('pagoConceptosLista').innerHTML = sugeridos.map(s => `<option value="${s}"></option>`).join('');
+    el('pagoConcepto').placeholder = c === 'empleados' ? 'Ej. René' : (c === 'publicidad' ? 'Ej. Meta Ads' : 'Ej. Alquiler');
+    refrescar();
+  };
+
+  el('pagoCatEmpleados').onclick = () => elegirCategoria('empleados');
+  el('pagoCatPublicidad').onclick = () => elegirCategoria('publicidad');
+  el('pagoCatOtros').onclick = () => elegirCategoria('otros');
+  el('pagoConcepto').oninput = refrescar;
+  el('pagoFecha').onchange = refrescar;
+  el('pagoMonto').oninput = () => { montoAutocompletado = false; };
+  elegirCategoria('empleados');
+
+  el('modalBtnCancelar').onclick = cerrarModal;
+  el('modalBtnConfirmar').onclick = () => {
+    const concepto = el('pagoConcepto').value.trim();
+    const monto = parseFloat(el('pagoMonto').value);
+    const fecha = el('pagoFecha').value;
+    if (!concepto) { mostrarToast('Escribe el concepto', 'error'); return; }
+    if (isNaN(monto) || monto <= 0) { mostrarToast('Ingresa un monto válido', 'error'); return; }
+    if (!fecha) { mostrarToast('Elige la fecha', 'error'); return; }
+
+    pagos.push({
+      id: 'pago_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      categoria: categoria,
+      concepto: concepto,
+      monto: Math.round(monto * 100) / 100,
+      fecha: fecha
+    });
+    guardarPagos();
+    cerrarModal();
+    refrescarPantallasPorPagos();
+    mostrarToast('Pago agregado');
+  };
+}
+
+async function eliminarPago(id) {
+  const p = pagos.find(x => x.id === id);
+  if (!p) return;
+  const ok = await modalConfirmar('Quitar pago',
+    `¿Quitar el pago "${p.concepto}" de $${(parseFloat(p.monto) || 0).toFixed(2)} (${formatoFechaCaja(p.fecha)})?`,
+    'Quitar', true);
+  if (!ok) return;
+  pagos = pagos.filter(x => x.id !== id);
+  guardarPagos();
+  refrescarPantallasPorPagos();
 }
 
 async function eliminarCaja(id) {
@@ -4277,6 +4569,7 @@ function actualizarVistaVentasHoy(dia) {
   document.getElementById('ventasHoyCount').textContent = ventas.length;
   renderListaVentasHoy();
   renderCaja(); // la comparación de ventas vs. caja depende de las ventas del mes
+  renderPagos(); // y la nómina calculada de cada quincena depende de los días trabajados
 }
 
 function servicioCardHTML(s) {
@@ -4667,6 +4960,7 @@ window.onload = function() {
   cargarCatalogoVentas();
   cargarAnticipos();
   cargarCaja();
+  cargarPagos();
 
   // Establecer mes actual en el selector
   document.getElementById('mesSelector').value = mesActual;
