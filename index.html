@@ -1937,6 +1937,8 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
 const META_MENSUAL = 1680;
 const META_QUINCENAL = 840;
 const META_DIARIA = 56;
+// Techo de nómina: la nómina de cada quincena no debería pasar este porcentaje de las ventas (sugerencia de Álvaro Luque)
+const TECHO_NOMINA_PCT = 34;
 
 let operarios = [
   { id: 'juan', nombre: 'Juan', salario: 30, rol: 'Supervisor', activo: true },
@@ -2464,6 +2466,10 @@ function generarResumenQuincenas() {
     const pagadoEmpleados = sumaPagos(pagosQ.filter(p => p.categoria === 'empleados'));
     const ganancia = ventas - gastos - nomina - pagosOtros;
     const pct = (ventas / META_QUINCENAL * 100).toFixed(0);
+    // Techo de nómina: TECHO_NOMINA_PCT% de las ventas de la quincena
+    const techoNomina = ventas * TECHO_NOMINA_PCT / 100;
+    const pctNominaQ = ventas > 0 ? (nomina / ventas * 100).toFixed(0) : null;
+    const espacioNomina = techoNomina - nomina;
     
     const filasOperarios = operarios
       .filter(op => pagoPorOperario[op.id].dias > 0)
@@ -2503,7 +2509,15 @@ function generarResumenQuincenas() {
       ${filasOperarios}
       <div class="payroll-row">
         <span>Nómina Total</span>
-        <span>$${nomina.toFixed(0)}</span>
+        <span>$${nomina.toFixed(0)}${pctNominaQ !== null ? ` <span style="opacity:0.6; font-size:11px;">(${pctNominaQ}% de ventas)</span>` : ''}</span>
+      </div>
+      <div class="payroll-row" style="font-size:12px; opacity:0.85;">
+        <span>Techo de nómina (${TECHO_NOMINA_PCT}%)</span>
+        <span>$${techoNomina.toFixed(0)}</span>
+      </div>
+      <div class="payroll-row" style="font-size:12px;">
+        <span>${espacioNomina >= 0 ? 'Espacio disponible' : 'Excedido por'}</span>
+        <span style="font-weight:600; color: ${espacioNomina >= 0 ? '#8BC34A' : '#F44336'}">$${Math.abs(espacioNomina).toFixed(0)}</span>
       </div>
       ${pagadoEmpleados > 0 ? `
       <div class="payroll-row" style="font-size:12px; opacity:0.85;">
