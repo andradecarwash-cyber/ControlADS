@@ -2642,6 +2642,7 @@ function generarResumenQuincenas() {
           <span>$${nomina.toFixed(0)}${pctNominaQ !== null ? ` <span class="q-note">(${pctNominaQ}% de ventas)</span>` : ''}</span>
         </div>
         ${filasOperarios}
+        ${ventas > 0 || nomina > 0 ? `
         <div class="q-bar-wrap">
           <div class="q-bar"><div class="q-bar-fill" style="width:${llenado.pct}%; background:${llenado.color};"></div></div>
           <div class="q-bar-caption">$${nomina.toFixed(0)} de $${techoNomina.toFixed(0)} de techo</div>
@@ -2653,7 +2654,7 @@ function generarResumenQuincenas() {
         <div class="payroll-row q-sub" style="opacity:1;">
           <span>${espacioNomina >= 0 ? 'Espacio disponible' : 'Excedido por'}</span>
           <span style="font-weight:600; color: ${espacioNomina >= 0 ? '#8BC34A' : '#F44336'}">$${Math.abs(espacioNomina).toFixed(0)}</span>
-        </div>
+        </div>` : ''}
         ${pagadoEmpleados > 0 ? `
         <div class="payroll-row q-sub">
           <span>Pagado a empleados</span>
