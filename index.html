@@ -944,27 +944,6 @@ body {
   margin: 12px 0 12px;
 }
 
-/* Ventas: línea con el total del día junto al catálogo */
-.ventas-hoy-linea {
-  margin: 10px 0 0;
-  padding: 10px 14px;
-  background: #fff;
-  border: 1px solid #eee;
-  border-radius: 12px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #333;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  /* Se queda pegada debajo del encabezado mientras se baja por el catálogo */
-  position: sticky;
-  top: var(--alto-header, 160px);
-  z-index: 50;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-}
-.ventas-hoy-linea .vhl-total { color: #B3253D; }
-
 /* Ventas: fila de servicios más usados, un toque y listo */
 .mas-usados { margin: 0 0 12px; }
 .mas-usados-titulo {
@@ -1968,7 +1947,6 @@ body {
       <span>Modo editar: toca un servicio para cambiarlo. Las ventas están pausadas.</span>
       <button onclick="toggleModoEditarCatalogo()">Listo</button>
     </div>
-    <div class="ventas-hoy-linea" id="ventasHoyLinea"><span id="ventasHoyLineaDia">Hoy</span><span><span class="vhl-total" id="ventasHoyLineaTotal">$0</span> · <span id="ventasHoyLineaCount">0 ventas</span></span></div>
     <div class="buscador-servicios">
       <input type="text" id="buscarServicio" placeholder="Buscar servicio..." oninput="filtrarServicios(this.value)">
     </div>
@@ -5357,7 +5335,6 @@ function actualizarVistaVentasHoy(dia) {
   
   document.getElementById('ventasHoyTotal').textContent = `$${total.toFixed(2)}`;
   document.getElementById('ventasHoyCount').textContent = ventas.length;
-  actualizarLineaVentasHoy(dia, total, ventas.length);
   renderMasUsados();
   renderListaVentasHoy();
   renderCaja(); // la comparación de ventas vs. caja depende de las ventas del mes
@@ -5365,26 +5342,6 @@ function actualizarVistaVentasHoy(dia) {
 }
 
 // Línea "Hoy: $X · N ventas" junto al catálogo, para ver el total sin bajar hasta la lista
-// La línea del total se pega justo debajo del encabezado; su alto cambia según el teléfono
-function ajustarAltoHeader() {
-  const h = document.querySelector('.header');
-  if (h && h.offsetHeight) document.documentElement.style.setProperty('--alto-header', h.offsetHeight + 'px');
-}
-window.addEventListener('resize', ajustarAltoHeader);
-
-function actualizarLineaVentasHoy(dia, total, cantidad) {
-  const elDia = document.getElementById('ventasHoyLineaDia');
-  if (!elDia) return;
-  ajustarAltoHeader();
-  const hoy = new Date();
-  const esHoy = mesActual === hoy.getMonth() && yearActual === hoy.getFullYear() && dia === hoy.getDate();
-  const fecha = new Date(yearActual, mesActual, dia);
-  elDia.textContent = esHoy ? 'Hoy' : `${DIAS_SEMANA[fecha.getDay()]} ${dia}`;
-  const t = Math.round(total * 100) / 100;
-  document.getElementById('ventasHoyLineaTotal').textContent = `$${Number.isInteger(t) ? t : t.toFixed(2)}`;
-  document.getElementById('ventasHoyLineaCount').textContent = `${cantidad} ${cantidad === 1 ? 'venta' : 'ventas'}`;
-}
-
 // Los servicios que más se han vendido, contando todas las ventas guardadas (todos los meses).
 // Si todavía hay pocas ventas con detalle, se completa con los lavados del catálogo.
 const MAX_MAS_USADOS = 4;
