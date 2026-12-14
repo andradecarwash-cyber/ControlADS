@@ -8643,7 +8643,15 @@ function prepararSeccionesMas() {
     // 'toggle' no sube por el árbol, así que se escucha en captura para todas las secciones
     document.addEventListener('toggle', e => {
       const sec = e.target;
-      if (sec && sec.matches && sec.matches('details.mas-seccion[data-seccion]')) guardarSeccionAbierta(sec.dataset.seccion, sec.open);
+      if (!(sec && sec.matches && sec.matches('details.mas-seccion[data-seccion]'))) return;
+      guardarSeccionAbierta(sec.dataset.seccion, sec.open);
+      // Una sola abierta por pestaña: al abrir una, se cierran las demás de esa pestaña
+      if (sec.open) {
+        const pestana = sec.closest('.tab-content') || document;
+        pestana.querySelectorAll('details.mas-seccion[data-seccion][open]').forEach(otra => {
+          if (otra !== sec) otra.open = false;
+        });
+      }
     }, true);
   }
   actualizarDatosMas();
