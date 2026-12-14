@@ -2204,6 +2204,12 @@ body {
   cursor: pointer;
   font-family: inherit;
 }
+
+/* Acceso Tablet: solo Ventas e Inventario, sin borrar ni precios */
+body.modo-tablet .solo-personal { display: none !important; }
+body.modo-tablet .bottom-nav { grid-template-columns: repeat(3, 1fr); }
+body.modo-tablet #tab-ajustes .settings-container > :not(#grupoCuentaNube) { display: none !important; }
+body.modo-tablet .cli-fila { cursor: default; }
 </style>
 </head>
 <body>
@@ -2236,7 +2242,7 @@ body {
 <!-- TAB: VENTAS DEL DÍA -->
 <div id="tab-ventas" class="tab-content active">
   <div class="dashboard">
-    <div id="avisoClientesVentas" class="aviso-clientes" style="display:none;" onclick="cambiarTab('clientes')"></div>
+    <div id="avisoClientesVentas" class="aviso-clientes solo-personal" style="display:none;" onclick="cambiarTab('clientes')"></div>
     <div class="dia-selector">
       <button class="dia-nav" id="diaVentaAnterior" onclick="moverDiaVenta(-1)" aria-label="Día anterior">‹</button>
       <div class="dia-actual" onclick="elegirOtroDiaVenta()">
@@ -2259,7 +2265,7 @@ body {
       </div>
     </div>
 
-    <div class="quien-trabajo-ventas">
+    <div class="quien-trabajo-ventas solo-personal">
       <div class="dia-trabajo-header">
         <div class="field-label" id="tituloQuienTrabajo">Quién trabajó este día</div>
         <button class="toggle-btn" id="toggleAbiertoVentas" onclick="toggleAbiertoVentas()">Abierto</button>
@@ -2287,8 +2293,8 @@ body {
     <div class="mas-usados" id="masUsados" style="display:none;"></div>
     <div id="catalogoServicios"></div>
     <div style="padding: 0 20px 15px; display:flex; gap:8px;" id="botonesVenta">
-      <button class="gastos-add-btn" style="flex:1;" onclick="ventaPuntual()">+ Venta puntual</button>
-      <button class="gastos-add-btn" style="flex:1;" id="btnEditarCatalogo" onclick="toggleModoEditarCatalogo()">Editar catálogo</button>
+      <button class="gastos-add-btn solo-personal" style="flex:1;" onclick="ventaPuntual()">+ Venta puntual</button>
+      <button class="gastos-add-btn solo-personal" style="flex:1;" id="btnEditarCatalogo" onclick="toggleModoEditarCatalogo()">Editar catálogo</button>
     </div>
     <div style="padding: 0 20px 15px; display:none; gap:8px;" id="botonesEdicion">
       <button class="gastos-add-btn" style="flex:1;" onclick="agregarServicioCatalogo()">+ Agregar servicio</button>
@@ -2303,7 +2309,7 @@ body {
       <div class="field-label">¿Qué vehículo? — <span id="servicioSeleccionadoLabel" style="color:#B3253D;"></span></div>
       <div class="ventas-catalogo" id="catalogoVehiculos" style="padding:0; margin-top:10px;"></div>
       <div style="display:flex; gap:8px; margin-top:10px;">
-        <button class="gastos-add-btn" style="flex:1;" onclick="agregarVehiculoCatalogo()">+ Agregar tipo</button>
+        <button class="gastos-add-btn solo-personal" style="flex:1;" onclick="agregarVehiculoCatalogo()">+ Agregar tipo</button>
         <button class="gastos-add-btn" style="flex:1; border-color:#f44336; color:#f44336;" onclick="cancelarVenta()">Cancelar</button>
       </div>
     </div>
@@ -2514,22 +2520,22 @@ body {
     <div class="inv-vistas">
       <button type="button" class="caja-tipo-btn activo" id="invVista_productos" onclick="cambiarVistaInventario('productos')">Productos</button>
       <button type="button" class="caja-tipo-btn" id="invVista_equipo" onclick="cambiarVistaInventario('equipo')">Equipo</button>
-      <button type="button" class="caja-tipo-btn" id="invVista_costos" onclick="cambiarVistaInventario('costos')">Costos</button>
+      <button type="button" class="caja-tipo-btn solo-personal" id="invVista_costos" onclick="cambiarVistaInventario('costos')">Costos</button>
     </div>
 
     <div id="invSeccion_productos">
       <div id="avisoInventario"></div>
       <div class="inv-botones">
         <button class="inv-btn-principal" onclick="nuevoProductoInventario()">+ Producto</button>
-        <button class="inv-btn-principal inv-btn-secundario" onclick="conteoInventario()">Conteo de la semana</button>
+        <button class="inv-btn-principal inv-btn-secundario solo-personal" onclick="conteoInventario()">Conteo de la semana</button>
       </div>
-      <div class="inv-conteo" id="ultimoConteoInventario"></div>
-      <div class="inv-conteo" id="valorProductosInventario"></div>
+      <div class="inv-conteo solo-personal" id="ultimoConteoInventario"></div>
+      <div class="inv-conteo solo-personal" id="valorProductosInventario"></div>
       <div id="listaInventario"></div>
     </div>
 
     <div id="invSeccion_equipo" style="display:none;">
-      <div class="inv-total" id="valorEquipoInventario"></div>
+      <div class="inv-total solo-personal" id="valorEquipoInventario"></div>
       <button class="inv-btn-principal" style="width:100%; margin-bottom:12px;" onclick="nuevoEquipoInventario()">+ Equipo</button>
       <div id="listaEquipoInventario"></div>
     </div>
@@ -2686,7 +2692,7 @@ body {
     <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v18l-3-2-3 2-3-2-3 2V2z"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/></svg></div>
     <div class="nav-label">Ventas</div>
   </button>
-  <button class="nav-item" onclick="cambiarTab('caja')">
+  <button class="nav-item solo-personal" onclick="cambiarTab('caja')">
     <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><circle cx="12" cy="14.5" r="1.8"/></svg></div>
     <div class="nav-label">Caja</div>
   </button>
@@ -2698,11 +2704,11 @@ body {
     <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg><span class="nav-badge" id="badgeInventario" style="display:none;"></span></div>
     <div class="nav-label">Inventario</div>
   </button>
-  <button class="nav-item" onclick="cambiarTab('resumen')">
+  <button class="nav-item solo-personal" onclick="cambiarTab('resumen')">
     <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 6"/><polyline points="15 6 21 6 21 12"/></svg></div>
     <div class="nav-label">Resumen</div>
   </button>
-  <button class="nav-item" onclick="cambiarTab('clientes')">
+  <button class="nav-item solo-personal" onclick="cambiarTab('clientes')">
     <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.3c2.1.6 3.5 2.6 3.5 5.7"/></svg><span class="nav-badge" id="badgeClientes" style="display:none;"></span></div>
     <div class="nav-label">Clientes</div>
   </button>
@@ -3053,6 +3059,7 @@ async function editarSalario(id) {
 }
 
 function cambiarTab(tab) {
+  if (esTablet() && !['ventas', 'inventario', 'ajustes'].includes(tab)) tab = 'ventas';
   tabActual = tab;
   
   document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
@@ -3491,6 +3498,7 @@ function renderTeamGridVentas() {
 
 // Abierto/Cerrado del día elegido en Ventas (mismo dato que tenía la pestaña Días)
 function toggleAbiertoVentas() {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const dia = ventaDiaSeleccionado;
   if (!dia || !datos[dia]) return;
   toggleDia(dia);
@@ -3499,6 +3507,7 @@ function toggleAbiertoVentas() {
 
 // Gastos del día elegido en Ventas: guarda en el mismo detalle de gastos del día
 async function agregarGastoVentas() {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const dia = ventaDiaSeleccionado;
   if (!dia || !datos[dia]) return;
   const form = await modalFormulario('Nuevo gasto', [
@@ -5474,7 +5483,7 @@ function cargarCatalogoVentas() {
       localStorage.setItem('andrade_tipos_vehiculo', JSON.stringify(catalogoVehiculos));
     } else {
       // Primera vez: sembrar Firestore con el catálogo local/por defecto
-      refCatalogos().set({ servicios: catalogoServicios, vehiculos: catalogoVehiculos });
+      if (!esTablet()) refCatalogos().set({ servicios: catalogoServicios, vehiculos: catalogoVehiculos });
     }
     migrarCatalogoOficialNov2026();
     renderCatalogoServicios();
@@ -5606,7 +5615,9 @@ function modalFormulario(titulo, campos, textoConfirmar) {
   return new Promise(resolve => {
     const camposHTML = campos.map(c => `
       <div class="modal-field-label">${c.label}</div>
-      <input type="${c.tipo || 'text'}" class="modal-field-input" id="modalCampo_${c.id}" value="${c.valor != null ? c.valor : ''}" placeholder="${c.placeholder || ''}">
+      ${c.tipo === 'select'
+        ? `<select class="modal-field-input" id="modalCampo_${c.id}">${(c.opciones || []).map(o => `<option value="${escHTML(o.valor)}">${escHTML(o.texto)}</option>`).join('')}</select>`
+        : `<input type="${c.tipo || 'text'}" class="modal-field-input" id="modalCampo_${c.id}" value="${c.valor != null ? c.valor : ''}" placeholder="${c.placeholder || ''}">`}
     `).join('');
     _modalRender(`
       <div class="modal-title">${titulo}</div>
@@ -5717,14 +5728,14 @@ function mostrarToast(mensaje, tipo, accion) {
 function guardarCatalogoServicios() {
   localStorage.setItem('andrade_servicios', JSON.stringify(catalogoServicios));
   if (typeof renderCostosInv === 'function') renderCostosInv();
-  if (!firebaseDisponible) return;
+  if (!firebaseDisponible || esTablet()) return;
   refCatalogos().set({ servicios: catalogoServicios, vehiculos: catalogoVehiculos }, { merge: true })
     .catch(err => console.error('Error guardando catálogo de servicios:', err));
 }
 
 function guardarCatalogoVehiculos() {
   localStorage.setItem('andrade_tipos_vehiculo', JSON.stringify(catalogoVehiculos));
-  if (!firebaseDisponible) return;
+  if (!firebaseDisponible || esTablet()) return;
   refCatalogos().set({ servicios: catalogoServicios, vehiculos: catalogoVehiculos }, { merge: true })
     .catch(err => console.error('Error guardando catálogo de vehículos:', err));
 }
@@ -5914,6 +5925,7 @@ function renderMasUsados() {
 let modoEditarCatalogo = false;
 
 function toggleModoEditarCatalogo() {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   if (!ES_APP_JEFE) return;
   modoEditarCatalogo = !modoEditarCatalogo;
   cancelarVenta();
@@ -6054,6 +6066,7 @@ function seleccionarServicio(id) {
 // Venta puntual: un trabajo único (ej. "Quitar rayones $30") que se vende una sola vez
 // y no se agrega al catálogo de servicios. Se registra igual que cualquier venta normal.
 async function ventaPuntual() {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const datosForm = await modalFormulario('Venta puntual', [
     { id: 'nombre', label: 'Descripción del trabajo', placeholder: 'Ej. Quitar rayones, retoque puntual' },
     { id: 'precio', label: 'Precio', tipo: 'number', placeholder: '30' }
@@ -6123,6 +6136,7 @@ async function confirmarVenta(vehiculoId, vehiculoNombreImplicito) {
   if (firebaseDisponible) {
     docVenta.set({ ...nuevaVenta, creado: firebase.firestore.FieldValue.serverTimestamp() }).then(() => {
       const docRef = docVenta;
+      if (esTablet()) { mostrarToast(`${servicioVendido.nombre} — $${servicioVendido.precio}`); return; }
       mostrarToast(`${servicioVendido.nombre} — $${servicioVendido.precio}${cliente ? ' · ' + cliente.nombre : ''}`, null, {
         texto: 'Deshacer',
         fn: () => docRef.delete()
@@ -6256,17 +6270,18 @@ function renderListaVentasHoy() {
       <span style="color:#333;">
         <strong>${v.servicio}</strong>${v.vehiculo ? ` · ${v.vehiculo}` : ''}${v.notaVehiculo ? ` — ${v.notaVehiculo}` : ''}
         ${v.hora ? `<br><span style="font-size:11px; color:#999;">${v.hora}</span>` : ''}
-        <br><button class="cli-link-venta" onclick="clienteDeVenta(${idx})">${v.clienteNombre ? 'Cliente: ' + escHTML(v.clienteNombre) : '+ Cliente'}</button>
+        <br><button class="cli-link-venta solo-personal" onclick="clienteDeVenta(${idx})">${v.clienteNombre ? 'Cliente: ' + escHTML(v.clienteNombre) : '+ Cliente'}</button>
       </span>
       <span style="display:flex; align-items:center; gap:10px;">
         <strong style="color:#0a0f18;">$${parseFloat(v.precio).toFixed(2)}</strong>
-        <button onclick="eliminarVenta(${idx})" style="background:#f44336; color:white; border:none; border-radius:6px; width:26px; height:26px; font-size:14px; cursor:pointer;">×</button>
+        <button class="solo-personal" onclick="eliminarVenta(${idx})" style="background:#f44336; color:white; border:none; border-radius:6px; width:26px; height:26px; font-size:14px; cursor:pointer;">×</button>
       </span>
     </div>
   `).join('');
 }
 
 async function eliminarVenta(idx) {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const dia = ventaDiaSeleccionado;
   const item = datos[dia].ventasDetalle[idx];
   if (!item) return;
@@ -6288,6 +6303,7 @@ async function eliminarVenta(idx) {
 }
 
 async function agregarServicioCatalogo() {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const datosForm = await modalFormulario('Nuevo servicio', [
     { id: 'nombre', label: 'Nombre del servicio', placeholder: 'Ej. Plata, Oro, Encerado' },
     { id: 'precio', label: 'Precio', tipo: 'number', placeholder: '25' },
@@ -6307,6 +6323,7 @@ async function agregarServicioCatalogo() {
 }
 
 async function editarServicioCatalogo(id) {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const s = catalogoServicios.find(x => x.id === id);
   if (!s) return;
 
@@ -6342,6 +6359,7 @@ async function eliminarServicioCatalogo(id) {
 }
 
 async function agregarVehiculoCatalogo() {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const nombre = await modalInput('Nuevo tipo de vehículo', '', { placeholder: 'Ej. Camión, Panel', textoConfirmar: 'Agregar' });
   if (!nombre || !nombre.trim()) return;
   const id = 'veh_' + Date.now().toString(36);
@@ -6989,14 +7007,14 @@ function modalDetalleVenta(nombreVehiculo) {
       <div class="modal-title">Detalle de la venta</div>
       <div class="modal-field-label">Detalle del vehículo (opcional)</div>
       <input type="text" class="modal-field-input" id="ventaNotaVehiculo" placeholder='Ej. "2 filas", "doble cabina"'>
-      ${htmlSelectorCliente(nombreVehiculo)}
+      ${esTablet() ? '' : htmlSelectorCliente(nombreVehiculo)}
       <div class="modal-actions">
         <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Omitir</button>
         <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">Confirmar venta</button>
       </div>
     `);
     document.getElementById('modalBox').classList.add('modal-largo');
-    const leerSeleccion = montarSelectorCliente(null);
+    const leerSeleccion = esTablet() ? (() => null) : montarSelectorCliente(null);
     document.getElementById('ventaNotaVehiculo').focus();
     document.getElementById('modalBtnCancelar').onclick = () => { cerrarModal(); resolve(null); };
     document.getElementById('modalBtnConfirmar').onclick = () => {
@@ -7014,6 +7032,7 @@ function idDeVenta(v) { return (v && (v.firebaseId || v.ref)) || ''; }
 
 // Ponerle (o cambiarle) el cliente a una venta ya registrada en la lista del día
 function clienteDeVenta(idx) {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const dia = ventaDiaSeleccionado;
   const venta = datos[dia] && datos[dia].ventasDetalle ? datos[dia].ventasDetalle[idx] : null;
   if (!venta) return;
@@ -7239,7 +7258,8 @@ function cambiarVistaInventario(v) {
 }
 
 function renderInventario() {
-  if (ordenarTiposInventario()) guardarInventario();
+  if (esTablet() && vistaInventario === 'costos') vistaInventario = 'productos';
+  if (ordenarTiposInventario() && !esTablet()) guardarInventario();
   actualizarBadgeInventario();
   ['productos', 'equipo', 'costos'].forEach(v => {
     const b = document.getElementById('invVista_' + v);
@@ -7319,12 +7339,12 @@ function renderProductosInv() {
           <div>
             <div class="cli-nombre">${escHTML(p.nombre)}</div>
             <div class="inv-cantidad">Quedan <strong>${escHTML(textoCantidadInv(p))}</strong>${Number(p.minimo) > 0 ? ` · mínimo ${escHTML(fmtCantidadInv(p.minimo))}` : ''}</div>
-            ${precio ? `<div class="cli-sub">${escHTML(precio.slice(3))}</div>` : ''}
+            ${precio ? `<div class="cli-sub solo-personal">${escHTML(precio.slice(3))}</div>` : ''}
             ${mov ? `<div class="inv-mov">${escHTML(mov)}</div>` : ''}
           </div>
           ${bajo ? '<span class="cli-fecha-chip toca">Comprar</span>' : ''}
         </div>
-        <div class="cli-acciones">
+        <div class="cli-acciones solo-personal">
           <button class="cli-btn" onclick="entradaInventario('${p.id}')">+ Entrada</button>
           <button class="cli-btn" onclick="usoInventario('${p.id}')">Usé</button>
           <button class="cli-btn" onclick="editarProductoInventario('${p.id}')">Editar</button>
@@ -7351,8 +7371,8 @@ function formularioProductoInv(titulo, p, conBorrar) {
       <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="invCantidad" value="${p ? escHTML(fmtCantidadInv(p.cantidad)) : ''}" placeholder="0">
       <div class="modal-field-label">Mínimo antes de recomprar</div>
       <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="invMinimo" value="${p && Number(p.minimo) > 0 ? escHTML(fmtCantidadInv(p.minimo)) : ''}" placeholder="Ej. 1">
-      <div class="modal-field-label">Precio de compra por unidad ($)</div>
-      <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="invPrecio" value="${p && Number(p.precio) > 0 ? escHTML(fmtCantidadInv(p.precio)) : ''}" placeholder="Ej. 25 por galón">
+      ${esTablet() ? '' : `<div class="modal-field-label">Precio de compra por unidad ($)</div>`}
+      <input type="${esTablet() ? 'hidden' : 'number'}" inputmode="decimal" step="0.01" class="modal-field-input" id="invPrecio" value="${p && Number(p.precio) > 0 ? escHTML(fmtCantidadInv(p.precio)) : ''}" placeholder="Ej. 25 por galón">
       ${conBorrar ? `
         <button class="modal-btn modal-btn-cancel" id="invAEquipo" style="width:100%; margin-top:12px;">No se gasta: pasarlo a Equipo</button>
         <button class="modal-btn modal-btn-danger" id="invBorrar" style="width:100%; margin-top:8px;">Borrar producto</button>` : ''}
@@ -7372,7 +7392,7 @@ function formularioProductoInv(titulo, p, conBorrar) {
       const cantidad = numInv(document.getElementById('invCantidad').value || '0');
       const minimoTxt = document.getElementById('invMinimo').value;
       const minimo = minimoTxt === '' ? 0 : numInv(minimoTxt);
-      const precioTxt = document.getElementById('invPrecio').value;
+      const precioTxt = esTablet() ? '' : document.getElementById('invPrecio').value;
       const precio = precioTxt === '' ? 0 : numInv(precioTxt);
       if (!nombre) { mostrarToast('Escribe el nombre del producto', 'error'); return; }
       if (!(cantidad >= 0)) { mostrarToast('La cantidad tiene que ser 0 o más', 'error'); return; }
@@ -7399,6 +7419,7 @@ async function nuevoProductoInventario() {
 }
 
 async function editarProductoInventario(id) {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const p = getProductoInv(id);
   if (!p) return;
   if (esEquipo(p)) { editarEquipoInventario(id); return; }
@@ -7443,6 +7464,7 @@ async function editarProductoInventario(id) {
 }
 
 async function entradaInventario(id) {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const p = getProductoInv(id);
   if (!p || esEquipo(p)) return;
   const f = await modalFormulario(`Entrada de ${escHTML(p.nombre)}`, [
@@ -7463,6 +7485,7 @@ async function entradaInventario(id) {
 }
 
 async function usoInventario(id) {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const p = getProductoInv(id);
   if (!p || esEquipo(p)) return;
   const f = await modalFormulario(`Usaste ${escHTML(p.nombre)}`, [
@@ -7481,6 +7504,7 @@ async function usoInventario(id) {
 
 // Conteo rápido de productos: corrige todas las cantidades a mano de una vez
 function conteoInventario() {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const productos = productosInv();
   if (!productos.length) { mostrarToast('Primero agrega productos con "+ Producto"', 'error'); return; }
   const orden = productos.slice().sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
@@ -7580,7 +7604,7 @@ function renderEquipoInv() {
     if (!items.length) return '';
     const sub = items.reduce((s, p) => s + (Number(p.precio) || 0) * (Number(p.cantidad) || 1), 0);
     return `
-      <div class="inv-cat-header"><span>${escHTML(cat)}</span><span>${fmtDinero(sub)}</span></div>
+      <div class="inv-cat-header"><span>${escHTML(cat)}</span><span class="solo-personal">${fmtDinero(sub)}</span></div>
       ${items.map(p => {
         const cant = Number(p.cantidad) || 1;
         const detalle = [
@@ -7595,7 +7619,7 @@ function renderEquipoInv() {
               <div class="cli-nombre">${escHTML(p.nombre)}</div>
               ${detalle ? `<div class="cli-sub">${escHTML(detalle)}</div>` : ''}
             </div>
-            <div class="inv-equipo-precio ${Number(p.precio) > 0 ? '' : 'sin'}">${escHTML(precio)}</div>
+            <div class="inv-equipo-precio solo-personal ${Number(p.precio) > 0 ? '' : 'sin'}">${escHTML(precio)}</div>
           </div>`;
       }).join('')}`;
   }).join('');
@@ -7614,8 +7638,8 @@ function formularioEquipoInv(titulo, p, conBorrar) {
       <datalist id="eqCategoriasLista">${categorias.map(c => `<option value="${escHTML(c)}"></option>`).join('')}</datalist>
       <div class="modal-field-label">Cantidad</div>
       <input type="number" inputmode="decimal" step="1" class="modal-field-input" id="eqCantidad" value="${p ? escHTML(fmtCantidadInv(Number(p.cantidad) || 1)) : '1'}">
-      <div class="modal-field-label">Precio de compra de cada uno ($)</div>
-      <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="eqPrecio" value="${p && Number(p.precio) > 0 ? escHTML(fmtCantidadInv(p.precio)) : ''}" placeholder="0.00">
+      ${esTablet() ? '' : `<div class="modal-field-label">Precio de compra de cada uno ($)</div>`}
+      <input type="${esTablet() ? 'hidden' : 'number'}" inputmode="decimal" step="0.01" class="modal-field-input" id="eqPrecio" value="${p && Number(p.precio) > 0 ? escHTML(fmtCantidadInv(p.precio)) : ''}" placeholder="0.00">
       <div class="modal-field-label">Fecha de compra</div>
       <input type="date" class="modal-field-input" id="eqFecha" value="${escHTML(p && p.fecha ? p.fecha : '')}">
       <div class="modal-field-label">Estado</div>
@@ -7640,7 +7664,7 @@ function formularioEquipoInv(titulo, p, conBorrar) {
       const nombre = document.getElementById('eqNombre').value.trim();
       const categoria = document.getElementById('eqCategoria').value.trim() || 'Maquinaria';
       const cantidad = numInv(document.getElementById('eqCantidad').value || '1');
-      const precioTxt = document.getElementById('eqPrecio').value;
+      const precioTxt = esTablet() ? '' : document.getElementById('eqPrecio').value;
       const precio = precioTxt === '' ? 0 : numInv(precioTxt);
       if (!nombre) { mostrarToast('Escribe qué es', 'error'); return; }
       if (!(cantidad > 0)) { mostrarToast('La cantidad tiene que ser 1 o más', 'error'); return; }
@@ -7671,6 +7695,7 @@ async function nuevoEquipoInventario() {
 }
 
 async function editarEquipoInventario(id) {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const p = getProductoInv(id);
   if (!p) return;
   const f = await formularioEquipoInv('Editar equipo', p, true);
@@ -7761,6 +7786,7 @@ function renderCostosInv() {
 }
 
 function editarUsosServicio(idServicio) {
+  if (esTablet()) return; // acceso Tablet: solo agrega
   const s = (catalogoServicios || []).find(x => x.id === idServicio);
   const productos = productosInv().slice().sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
   if (!s || !productos.length) return;
@@ -7828,7 +7854,9 @@ try {
   console.error('No se pudo iniciar el inicio de sesión de Firebase:', e);
 }
 let usuarioActual = null;
-let rolActual = null;            // 'jefe' | 'equipo'
+let rolActual = null;            // 'jefe' | 'equipo' | 'tablet'
+function esTablet() { return rolActual === 'tablet'; }
+function nombreRol(rol) { return rol === 'jefe' ? 'Jefe' : rol === 'tablet' ? 'Tablet' : 'Equipo'; }
 let appIniciada = false;
 let nubeActiva = false;          // true: ya se pasaron los datos y la nube manda
 let nubeListaParaEscribir = false; // true cuando ya se aplicó lo que hay en la nube (evita subir datos viejos)
@@ -7896,7 +7924,7 @@ function nubePuedeEscribir() { return nubeActiva && nubeListaParaEscribir && db 
 
 // Sube solo los días que cambiaron de un mes (así dos personas pueden trabajar días distintos a la vez)
 function nubeGuardarMes(key, obj) {
-  if (!nubePuedeEscribir() || !obj) return;
+  if (!nubePuedeEscribir() || !obj || esTablet()) return; // la tablet no toca los días: sus ventas suben por andrade_ventas
   const antes = nubeEstado.meses[key];
   const cambios = {};
   Object.keys(obj).forEach(dia => {
@@ -7921,6 +7949,7 @@ function nubeGuardarMes(key, obj) {
 // Caja, pagos y anticipos: un registro por id, así agregar o borrar uno no pisa los demás
 function nubeGuardarLista(nombre, lista) {
   if (!nubePuedeEscribir()) return;
+  if (esTablet()) { nubeAgregarInventarioTablet(nombre, lista); return; }
   const antes = nubeEstado.listas[nombre] || {};
   const ahora = {};
   (lista || []).forEach(it => { if (it && it.id !== undefined) ahora[String(it.id)] = jsonEstable(it); });
@@ -7945,9 +7974,24 @@ function nubeGuardarLista(nombre, lista) {
   }).catch(errorNube);
 }
 
+// La tablet solo puede sumar cosas nuevas al inventario: nunca cambia ni borra lo que ya está
+function nubeAgregarInventarioTablet(nombre, lista) {
+  if (nombre !== 'inventario') return;
+  const antes = nubeEstado.listas[nombre] || {};
+  const nuevos = {};
+  (lista || []).forEach(it => { if (it && it.id !== undefined && !(String(it.id) in antes)) nuevos[String(it.id)] = jsonEstable(it); });
+  const ids = Object.keys(nuevos);
+  if (!ids.length) return;
+  nubeEstado.listas[nombre] = Object.assign({}, antes, nuevos);
+  const args = [];
+  ids.forEach(id => args.push(new firebase.firestore.FieldPath('items', id), JSON.parse(nuevos[id])));
+  args.push('actualizado', sello(), 'por', correoActual());
+  refDatoNube(nombre).update(...args).catch(errorNube);
+}
+
 // Metas y nómina: un documento completo
 function nubeGuardarDoc(nombre, valor) {
-  if (!nubePuedeEscribir()) return;
+  if (!nubePuedeEscribir() || esTablet()) return;
   const txt = jsonEstable(valor);
   if (nubeEstado.docs[nombre] === txt) return;
   nubeEstado.docs[nombre] = txt;
@@ -8090,6 +8134,20 @@ function activarNube() {
   // Primera vez en este teléfono: hay que esperar la respuesta del servidor, no la copia vacía del navegador
   const sirve = snap => yaSincronizo || !snap.metadata.fromCache;
 
+  if (esTablet()) {
+    // La tablet no ve días, caja ni clientes: solo el inventario
+    listo.meses = true;
+    nubeListeners.push(refDatoNube('inventario').onSnapshot({ includeMetadataChanges: true }, doc => {
+      if (doc.exists && aplicarDatoDeNube('inventario', doc.data())) programarRefrescoPantalla();
+      if (!listo.datos && sirve(doc)) { listo.datos = true; revisarListo(); }
+    }, err => console.error('Error escuchando el inventario en la nube:', err)));
+    setTimeout(() => {
+      if (!nubeListaParaEscribir && yaSincronizo) { nubeListaParaEscribir = true; actualizarCuentaNube(); }
+      resolver();
+    }, 8000);
+    return promesa;
+  }
+
   nubeListeners.push(db.collection('andrade_meses').onSnapshot({ includeMetadataChanges: true }, snap => {
     let cambio = false;
     snap.docChanges().forEach(ch => {
@@ -8207,7 +8265,7 @@ function renderEquipo() {
   cont.innerHTML = equipoLista.map(m => `
     <div class="settings-item">
       <span class="settings-label">${escHTML(m.nombre || m.correo)}${m.nombre ? `<br><span style="font-size:11px;color:#888;">${escHTML(m.correo)}</span>` : ''}</span>
-      <span class="settings-value">${m.rol === 'jefe' ? 'Jefe' : 'Equipo'}${m.correo === correoActual() ? '' :
+      <span class="settings-value">${nombreRol(m.rol)}${m.correo === correoActual() ? '' :
         ` <button class="btn-quitar-equipo" style="margin-left:8px;border:none;background:none;color:#B3253D;font-weight:700;cursor:pointer;" onclick="quitarMiembroEquipo('${escHTML(m.correo)}')">Quitar</button>`}</span>
     </div>`).join('');
 }
@@ -8216,12 +8274,17 @@ async function agregarMiembroEquipo() {
   if (rolActual !== 'jefe') return;
   const f = await modalFormulario('Dar acceso', [
     { id: 'nombre', label: 'Nombre', placeholder: 'Ej. René' },
-    { id: 'correo', label: 'Correo de Google', tipo: 'email', placeholder: 'nombre@gmail.com' }
+    { id: 'correo', label: 'Correo de Google', tipo: 'email', placeholder: 'nombre@gmail.com' },
+    { id: 'rol', label: 'Qué puede hacer', tipo: 'select', opciones: [
+      { valor: 'equipo', texto: 'Equipo: todo menos dar acceso' },
+      { valor: 'tablet', texto: 'Tablet: solo ventas e inventario' }
+    ] }
   ], 'Dar acceso');
   if (!f) return;
   const correo = (f.correo || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { mostrarToast('Escribe un correo válido', 'error'); return; }
-  refEquipo(correo).set({ rol: 'equipo', nombre: (f.nombre || '').trim(), agregado: sello(), por: correoActual() }, { merge: true })
+  const rol = f.rol === 'tablet' ? 'tablet' : 'equipo';
+  refEquipo(correo).set({ rol, nombre: (f.nombre || '').trim(), agregado: sello(), por: correoActual() }, { merge: true })
     .then(() => mostrarToast('Acceso dado a ' + correo))
     .catch(e => { console.error(e); mostrarToast('No se pudo guardar. Revisa tu conexión.', 'error'); });
 }
@@ -8287,7 +8350,7 @@ function actualizarCuentaNube() {
   if (!usuarioActual) { grupo.style.display = 'none'; return; }
   grupo.style.display = '';
   document.getElementById('cuentaCorreo').textContent = usuarioActual.email || '-';
-  document.getElementById('cuentaRol').textContent = rolActual === 'jefe' ? 'Jefe' : 'Equipo';
+  document.getElementById('cuentaRol').textContent = nombreRol(rolActual);
   let estado;
   if (!migracionHecha) estado = 'Solo en este teléfono';
   else if (!nubeListaParaEscribir) estado = 'Conectando con la nube...';
@@ -8302,7 +8365,8 @@ function actualizarCuentaNube() {
 async function rolDeUsuario(user) {
   try {
     const doc = await refEquipo(user.email).get();
-    const rol = doc.exists ? (doc.data().rol === 'jefe' ? 'jefe' : 'equipo') : null;
+    const rolGuardado = doc.exists ? doc.data().rol : null;
+    const rol = doc.exists ? (rolGuardado === 'jefe' || rolGuardado === 'tablet' ? rolGuardado : 'equipo') : null;
     localStorage.setItem('andrade_sesion', JSON.stringify({ uid: user.uid, rol }));
     return rol;
   } catch (e) {
@@ -8314,6 +8378,43 @@ async function rolDeUsuario(user) {
     return null;
   }
 }
+
+let ultimaPuestaAlDia = 0;
+async function ponerAlDiaVentasDelMes() {
+  if (!db || esTablet() || !nubeListaParaEscribir) return;
+  const hoy = new Date();
+  if (hoy.getMonth() !== mesActual || hoy.getFullYear() !== yearActual) return;
+  if (Date.now() - ultimaPuestaAlDia < 5 * 60 * 1000) return;
+  ultimaPuestaAlDia = Date.now();
+  const dias = [];
+  for (let d = 1; d <= hoy.getDate(); d++) dias.push(d);
+  const resultados = await Promise.allSettled(dias.map(d => refItemsDia(d).orderBy('creado').get()));
+  let cambio = false;
+  resultados.forEach((r, i) => {
+    if (r.status !== 'fulfilled' || r.value.empty) return;
+    const dia = dias[i];
+    const items = r.value.docs.map(doc => ({ firebaseId: doc.id, ...doc.data() }));
+    const total = items.reduce((s, v) => s + (parseFloat(v.precio) || 0), 0);
+    if (!datos[dia]) datos[dia] = crearDiaVacio(true);
+    const d = datos[dia];
+    if (Math.abs((Number(d.ingreso) || 0) - total) < 0.005 && (Number(d.servicios) || 0) === items.length) return;
+    d.ventasDetalle = items; // la nube manda, igual que cuando abres ese día en Ventas
+    d.ingreso = total;
+    d.servicios = items.length;
+    d.abierto = true;
+    cambio = true;
+  });
+  if (!cambio) return;
+  const key = `andrade_${yearActual}_${mesActual}`;
+  localStorage.setItem(key, JSON.stringify(datos));
+  nubeGuardarMes(key, datos);
+  generarDias();
+  generarResumenQuincenas();
+  actualizarTotales();
+  actualizarMetas();
+  if (tabActual === 'ventas') renderTabVentas();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && appIniciada) ponerAlDiaVentasDelMes(); });
 
 async function estadoMigracionInicial() {
   try {
@@ -8341,6 +8442,7 @@ function iniciarConSesion() {
     const rol = await rolDeUsuario(user);
     if (!rol) { mostrarPantallaLogin('sinAcceso', user.email); return; }
     rolActual = rol;
+    document.body.classList.toggle('modo-tablet', esTablet());
     migracionHecha = await estadoMigracionInicial();
     if (migracionHecha) {
       mostrarPantallaLogin('cargando', 'Trayendo los datos de la nube...');
@@ -8348,6 +8450,8 @@ function iniciarConSesion() {
     }
     ocultarPantallaLogin();
     if (!appIniciada) { appIniciada = true; iniciarApp(); }
+    if (esTablet()) cambiarTab('ventas');
+    else ponerAlDiaVentasDelMes();
     escucharMigracion();
     escucharEquipo();
     actualizarCuentaNube();
