@@ -2135,20 +2135,14 @@ body {
     
     <div class="settings-group">
       <h3>Transferir Datos</h3>
-      <button class="btn btn-secondary" id="btnSincronizarHistorial" onclick="sincronizarHistorialNube()">Sincronizar historial</button>
-      <div class="hint" style="margin: 0 0 14px;">
-        Trae de la nube las ventas de todo el año. Hazlo antes de exportar o descargar el reporte.
-      </div>
       <button class="btn btn-primary" onclick="descargarReporteCSV()">Descargar reporte (Excel)</button>
       <div class="hint" style="margin: 0 0 14px;">
         Para administración: archivo con ventas, gastos, nómina, anticipos, caja y pagos de todos los meses, listo para abrir en Excel. Envíalo como archivo adjunto.
       </div>
       <button class="btn btn-primary" onclick="exportarDatos()">Exportar Datos</button>
-      <button class="btn btn-secondary" onclick="importarDatos()">Importar Datos</button>
       <div class="hint" style="margin-top: 10px;">
-        Usa Exportar/Importar para transferir datos entre dispositivos o versiones
+        Copia de respaldo de tus datos. Todo ya se guarda solo en la nube.
       </div>
-      <button class="btn btn-danger" style="margin-top: 10px;" onclick="resetearMes()">Resetear Mes</button>
     </div>
     
     <div class="settings-group">
@@ -3504,7 +3498,7 @@ function exportarDatos() {
       { valor: base64Data, soloLectura: true });
   } catch (err) {
     // Si falla el copy, mostrar el código para copiar manualmente
-    modalTextoLargo('Código de exportación', 'Copia todo este código y guárdalo para importar en otra versión.',
+    modalTextoLargo('Código de exportación', 'Copia todo este código y guárdalo como respaldo.',
       { valor: base64Data, soloLectura: true });
   }
 }
