@@ -434,7 +434,7 @@ body {
   right: 0;
   background: white;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
   z-index: 1000;
   padding: 8px 0 8px 0;
@@ -492,8 +492,9 @@ body {
 }
 
 .nav-label {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 /* Dashboard Stats */
@@ -1985,6 +1986,62 @@ body {
   font-weight: 700;
   cursor: pointer;
 }
+/* Inventario */
+.inv-aviso {
+  background: #fdeef0;
+  border: 1px solid #f3c2ca;
+  border-radius: 12px;
+  padding: 12px 15px;
+  margin-bottom: 12px;
+}
+.inv-aviso-titulo { font-weight: 800; color: #B3253D; font-size: 14px; margin-bottom: 4px; }
+.inv-aviso-linea { font-size: 13px; color: #8a1c2f; margin-top: 3px; }
+.inv-ok { background: #eaf6ec; border-color: #c4e6ca; }
+.inv-ok .inv-aviso-titulo { color: #2e7d32; margin-bottom: 0; }
+.inv-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.inv-btn-principal {
+  padding: 11px 8px;
+  border-radius: 10px;
+  border: none;
+  font-weight: 700;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  background: #B3253D;
+  color: white;
+}
+.inv-btn-secundario { background: white; color: #B3253D; border: 1px solid #B3253D; }
+.inv-conteo { font-size: 12px; color: #777; margin: 2px 2px 12px; }
+.inv-conteo.toca { color: #B3253D; font-weight: 700; }
+.inv-cantidad { font-size: 13px; color: #333; margin-top: 3px; }
+.inv-cantidad strong { font-size: 15px; }
+.inv-card-bajo { border-left: 4px solid #d32f2f; }
+.inv-mov { font-size: 11px; color: #999; margin-top: 4px; }
+.inv-conteo-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+.inv-conteo-fila:last-child { border-bottom: none; }
+.inv-conteo-nombre { flex: 1; font-size: 14px; font-weight: 600; color: #222; }
+.inv-conteo-nombre small { display: block; font-weight: 400; color: #999; font-size: 11px; }
+.inv-conteo-fila input { width: 80px; margin: 0; text-align: right; }
+.inv-elegir {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 11px 13px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  border: 1px solid #eee;
+  background: #fafafa;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
 .cli-card {
   background: white;
   border-radius: 12px;
@@ -2425,6 +2482,19 @@ body {
   </div>
 </div>
 
+<!-- TAB: INVENTARIO -->
+<div id="tab-inventario" class="tab-content">
+  <div class="dashboard">
+    <div id="avisoInventario"></div>
+    <div class="inv-botones">
+      <button class="inv-btn-principal" onclick="nuevoProductoInventario()">+ Producto</button>
+      <button class="inv-btn-principal inv-btn-secundario" onclick="conteoInventario()">Conteo de la semana</button>
+    </div>
+    <div class="inv-conteo" id="ultimoConteoInventario"></div>
+    <div id="listaInventario"></div>
+  </div>
+</div>
+
 <!-- TAB: AJUSTES -->
 <div id="tab-ajustes" class="tab-content">
   <div class="settings-container">
@@ -2577,6 +2647,10 @@ body {
   <button class="nav-item" onclick="cambiarTab('dias')" style="display:none;">
     <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg></div>
     <div class="nav-label">Días</div>
+  </button>
+  <button class="nav-item" onclick="cambiarTab('inventario')">
+    <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg><span class="nav-badge" id="badgeInventario" style="display:none;"></span></div>
+    <div class="nav-label">Inventario</div>
   </button>
   <button class="nav-item" onclick="cambiarTab('resumen')">
     <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 6"/><polyline points="15 6 21 6 21 12"/></svg></div>
@@ -2941,7 +3015,7 @@ function cambiarTab(tab) {
   document.getElementById(`tab-${tab}`).classList.add('active');
   
   // Activate the clicked nav item
-  const tabs = ['ventas', 'caja', 'dias', 'resumen', 'clientes', 'ajustes'];
+  const tabs = ['ventas', 'caja', 'dias', 'inventario', 'resumen', 'clientes', 'ajustes'];
   const index = tabs.indexOf(tab);
   if (index !== -1) {
     document.querySelectorAll('.nav-item')[index].classList.add('active');
@@ -2968,6 +3042,9 @@ function cambiarTab(tab) {
     window.scrollTo(0, 0);
   } else if (tab === 'clientes') {
     renderClientes();
+    window.scrollTo(0, 0);
+  } else if (tab === 'inventario') {
+    renderInventario();
     window.scrollTo(0, 0);
   } else if (tab === 'ajustes') {
     renderAnticipos();
@@ -3394,7 +3471,15 @@ async function agregarGastoVentas() {
   recalcularGastosDesdeDetalle(dia);
   renderGastosDetalleLista(dia);
   renderDiaTrabajoVentas();
-  mostrarToast(`Gasto agregado — $${monto.toFixed(2)}`);
+  const productoGasto = productoParaGasto(form.concepto);
+  if (productoGasto) {
+    mostrarToast(`Gasto agregado — $${monto.toFixed(2)}`, null, {
+      texto: 'Sumar al inventario',
+      fn: () => productoGasto === true ? elegirProductoEntrada() : entradaInventario(productoGasto.id)
+    });
+  } else {
+    mostrarToast(`Gasto agregado — $${monto.toFixed(2)}`);
+  }
 }
 
 function eliminarGastoVentas(idx) {
@@ -3962,6 +4047,7 @@ function exportarDatos() {
     caja: caja,
     pagos: pagos,
     clientes: clientes,
+    inventario: inventario,
     catalogoServicios: catalogoServicios,
     catalogoVehiculos: catalogoVehiculos
   };
@@ -4216,6 +4302,16 @@ async function importarDatos() {
       });
       guardarClientes();
       renderClientes();
+    }
+
+    // Importar inventario si existe (se combina con el guardado, sin duplicar por id)
+    if (importData.inventario && Array.isArray(importData.inventario)) {
+      const idsInv = new Set(inventario.map(x => x.id));
+      importData.inventario.forEach(x => {
+        if (x && !idsInv.has(x.id)) inventario.push(x);
+      });
+      guardarInventario();
+      renderInventario();
     }
 
     // Importar catálogo de servicios y tipos de vehículo si existen
@@ -6920,6 +7016,369 @@ function clienteDeVenta(idx) {
 }
 
 // ===================================================================================
+// INVENTARIO: productos del negocio (shampoo, cera, microfibras...)
+// - Cada producto: nombre, cantidad, unidad (galones, botes, unidades...) y el mínimo
+//   antes de volver a comprar. Si queda igual o menos que el mínimo, sale en rojo.
+// - "+ Entrada" suma lo que llegó (por ejemplo una compra en Vidri o Mothers) y "Usé"
+//   resta. Una vez por semana el "Conteo de la semana" corrige las cantidades a mano.
+// - Se guarda en el teléfono (andrade_inventario) y en la nube en andrade_datos/inventario
+//   { items: { id: {...} } }, igual que los clientes (lo cubren las mismas reglas).
+// - No toca la caja, los gastos ni los cálculos: solo lleva cantidades.
+// ===================================================================================
+let inventario = [];
+
+const UNIDADES_INVENTARIO = ['galones', 'litros', 'botes', 'unidades', 'onzas', 'cajas', 'rollos', 'pares'];
+const UNIDAD_SINGULAR = {
+  galones: 'galón', litros: 'litro', botes: 'bote', unidades: 'unidad',
+  onzas: 'onza', cajas: 'caja', rollos: 'rollo', pares: 'par'
+};
+const PALABRAS_COMPRA_INVENTARIO = ['vidri', 'mothers', 'compra', 'producto', 'shampoo', 'champu', 'cera', 'quimico', 'microfibra'];
+
+function cargarInventario() {
+  try {
+    const guardado = localStorage.getItem('andrade_inventario');
+    inventario = guardado ? JSON.parse(guardado) : [];
+    if (!Array.isArray(inventario)) inventario = [];
+  } catch (e) {
+    inventario = [];
+  }
+}
+
+function guardarInventario() {
+  asegurarIds(inventario, 'inv');
+  localStorage.setItem('andrade_inventario', JSON.stringify(inventario));
+  nubeGuardarLista('inventario', inventario);
+  actualizarBadgeInventario();
+}
+
+function numInv(v) {
+  const n = parseFloat(String(v == null ? '' : v).replace(',', '.'));
+  return isFinite(n) ? n : NaN;
+}
+
+// 1 → "1", 1.5 → "1.5", 0.25 → "0.25"
+function fmtCantidadInv(n) {
+  return String(Math.round((Number(n) || 0) * 100) / 100);
+}
+
+function textoCantidadInv(p, n) {
+  const cant = n === undefined ? p.cantidad : n;
+  const unidad = p.unidad || 'unidades';
+  const palabra = Number(cant) === 1 ? (UNIDAD_SINGULAR[unidad] || unidad) : unidad;
+  return `${fmtCantidadInv(cant)} ${palabra}`;
+}
+
+function productoBajo(p) {
+  return p && Number(p.minimo) > 0 && Number(p.cantidad) <= Number(p.minimo);
+}
+
+function productosBajos() {
+  return inventario.filter(productoBajo).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+}
+
+function getProductoInv(id) { return inventario.find(p => p.id === id) || null; }
+
+function agregarMovimientoInv(p, tipo, cantidad, nota) {
+  if (!Array.isArray(p.movimientos)) p.movimientos = [];
+  p.movimientos.push({ fecha: hoyISO(), tipo, cantidad: Math.round(cantidad * 100) / 100, nota: nota || '' });
+  if (p.movimientos.length > 30) p.movimientos = p.movimientos.slice(-30);
+}
+
+function fechaCortaInv(iso) {
+  if (!iso) return '';
+  const f = new Date(iso + 'T12:00:00');
+  return `${DIAS_SEMANA[f.getDay()]} ${f.getDate()} ${MESES_CORTOS[f.getMonth()].toLowerCase()}`;
+}
+
+function diasDesdeInv(iso) {
+  if (!iso) return null;
+  const a = new Date(iso + 'T12:00:00');
+  const b = new Date(hoyISO() + 'T12:00:00');
+  return Math.round((b - a) / 86400000);
+}
+
+function ultimoConteoInv() {
+  return inventario.reduce((m, p) => (p.contado && (!m || p.contado > m) ? p.contado : m), null);
+}
+
+function textoMovimientoInv(p) {
+  const movs = p.movimientos || [];
+  if (!movs.length) return '';
+  const m = movs[movs.length - 1];
+  const que = m.tipo === 'entrada' ? `Entraron ${textoCantidadInv(p, m.cantidad)}`
+    : m.tipo === 'uso' ? `Usaste ${textoCantidadInv(p, m.cantidad)}`
+    : 'Conteo';
+  return `${que} · ${fechaCortaInv(m.fecha)}${m.nota ? ' · ' + m.nota : ''}`;
+}
+
+function actualizarBadgeInventario() {
+  const badge = document.getElementById('badgeInventario');
+  if (!badge) return;
+  const n = productosBajos().length;
+  badge.textContent = n;
+  badge.style.display = n > 0 ? '' : 'none';
+}
+
+function renderInventario() {
+  actualizarBadgeInventario();
+  const aviso = document.getElementById('avisoInventario');
+  const lista = document.getElementById('listaInventario');
+  const conteo = document.getElementById('ultimoConteoInventario');
+  if (!aviso || !lista) return;
+
+  const bajos = productosBajos();
+  if (!inventario.length) {
+    aviso.innerHTML = '';
+  } else if (bajos.length) {
+    aviso.innerHTML = `
+      <div class="inv-aviso">
+        <div class="inv-aviso-titulo">Toca comprar (${bajos.length})</div>
+        ${bajos.map(p => `<div class="inv-aviso-linea">${escHTML(p.nombre)}: queda ${escHTML(textoCantidadInv(p))}</div>`).join('')}
+      </div>`;
+  } else {
+    aviso.innerHTML = `<div class="inv-aviso inv-ok"><div class="inv-aviso-titulo">Todo arriba del mínimo</div></div>`;
+  }
+
+  if (conteo) {
+    const ultimo = ultimoConteoInv();
+    const dias = diasDesdeInv(ultimo);
+    if (!inventario.length) {
+      conteo.textContent = '';
+      conteo.className = 'inv-conteo';
+    } else if (!ultimo) {
+      conteo.textContent = 'Aún no has hecho un conteo.';
+      conteo.className = 'inv-conteo toca';
+    } else {
+      const hace = dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace ${dias} días`;
+      conteo.textContent = `Último conteo: ${fechaCortaInv(ultimo)} (${hace})` + (dias >= 7 ? '. Ya toca el de esta semana.' : '');
+      conteo.className = 'inv-conteo' + (dias >= 7 ? ' toca' : '');
+    }
+  }
+
+  if (!inventario.length) {
+    lista.innerHTML = `<div class="cli-vacio">Aún no hay productos. Agrega lo que usas (shampoo, cera, microfibras...) con "+ Producto".</div>`;
+    return;
+  }
+
+  // Primero lo que toca comprar, luego por nombre
+  const orden = inventario.slice().sort((a, b) => {
+    const ba = productoBajo(a) ? 0 : 1, bb = productoBajo(b) ? 0 : 1;
+    if (ba !== bb) return ba - bb;
+    return (a.nombre || '').localeCompare(b.nombre || '');
+  });
+  lista.innerHTML = orden.map(p => {
+    const bajo = productoBajo(p);
+    const mov = textoMovimientoInv(p);
+    return `
+      <div class="cli-card ${bajo ? 'inv-card-bajo' : ''}">
+        <div class="cli-card-top">
+          <div>
+            <div class="cli-nombre">${escHTML(p.nombre)}</div>
+            <div class="inv-cantidad">Quedan <strong>${escHTML(textoCantidadInv(p))}</strong>${Number(p.minimo) > 0 ? ` · mínimo ${escHTML(fmtCantidadInv(p.minimo))}` : ''}</div>
+            ${mov ? `<div class="inv-mov">${escHTML(mov)}</div>` : ''}
+          </div>
+          ${bajo ? '<span class="cli-fecha-chip toca">Comprar</span>' : ''}
+        </div>
+        <div class="cli-acciones">
+          <button class="cli-btn" onclick="entradaInventario('${p.id}')">+ Entrada</button>
+          <button class="cli-btn" onclick="usoInventario('${p.id}')">Usé</button>
+          <button class="cli-btn" onclick="editarProductoInventario('${p.id}')">Editar</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// Formulario de producto (nuevo o editar). Devuelve {nombre, cantidad, unidad, minimo} o null
+function formularioProductoInv(titulo, p, conBorrar) {
+  return new Promise(resolve => {
+    const unidad = (p && p.unidad) || 'galones';
+    const opciones = UNIDADES_INVENTARIO.slice();
+    if (unidad && !opciones.includes(unidad)) opciones.push(unidad);
+    _modalRender(`
+      <div class="modal-title">${titulo}</div>
+      <div class="modal-field-label">Producto</div>
+      <input type="text" class="modal-field-input" id="invNombre" value="${escHTML(p ? p.nombre : '')}" placeholder="Ej. Shampoo, cera, microfibras">
+      <div class="modal-field-label">Unidad</div>
+      <select class="modal-field-input" id="invUnidad">
+        ${opciones.map(u => `<option value="${escHTML(u)}" ${u === unidad ? 'selected' : ''}>${escHTML(u)}</option>`).join('')}
+      </select>
+      <div class="modal-field-label">Cuánto tienes ahora</div>
+      <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="invCantidad" value="${p ? escHTML(fmtCantidadInv(p.cantidad)) : ''}" placeholder="0">
+      <div class="modal-field-label">Mínimo antes de recomprar</div>
+      <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="invMinimo" value="${p && Number(p.minimo) > 0 ? escHTML(fmtCantidadInv(p.minimo)) : ''}" placeholder="Ej. 1">
+      ${conBorrar ? '<button class="modal-btn modal-btn-danger" id="invBorrar" style="width:100%; margin-top:12px;">Borrar producto</button>' : ''}
+      <div class="modal-actions">
+        <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Cancelar</button>
+        <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">Guardar</button>
+      </div>
+    `);
+    document.getElementById('invNombre').focus();
+    document.getElementById('modalBtnCancelar').onclick = () => { cerrarModal(); resolve(null); };
+    if (conBorrar) document.getElementById('invBorrar').onclick = () => { cerrarModal(); resolve('borrar'); };
+    document.getElementById('modalBtnConfirmar').onclick = () => {
+      const nombre = document.getElementById('invNombre').value.trim();
+      const cantidad = numInv(document.getElementById('invCantidad').value || '0');
+      const minimoTxt = document.getElementById('invMinimo').value;
+      const minimo = minimoTxt === '' ? 0 : numInv(minimoTxt);
+      if (!nombre) { mostrarToast('Escribe el nombre del producto', 'error'); return; }
+      if (!(cantidad >= 0)) { mostrarToast('La cantidad tiene que ser 0 o más', 'error'); return; }
+      if (!(minimo >= 0)) { mostrarToast('El mínimo tiene que ser 0 o más', 'error'); return; }
+      cerrarModal();
+      resolve({ nombre, cantidad, unidad: document.getElementById('invUnidad').value, minimo });
+    };
+  });
+}
+
+async function nuevoProductoInventario() {
+  const f = await formularioProductoInv('Nuevo producto', null, false);
+  if (!f || f === 'borrar') return;
+  const repetido = inventario.find(p => normalizarTexto(p.nombre || '') === normalizarTexto(f.nombre));
+  if (repetido) { mostrarToast(`${f.nombre} ya está en la lista`, 'error'); return; }
+  const p = { id: '', nombre: f.nombre, cantidad: f.cantidad, unidad: f.unidad, minimo: f.minimo, creado: hoyISO(), movimientos: [] };
+  inventario.push(p);
+  guardarInventario();
+  renderInventario();
+  mostrarToast(`${f.nombre} agregado`);
+}
+
+async function editarProductoInventario(id) {
+  const p = getProductoInv(id);
+  if (!p) return;
+  const f = await formularioProductoInv('Editar producto', p, true);
+  if (!f) return;
+  if (f === 'borrar') {
+    const ok = await modalConfirmar('Borrar producto', `¿Borrar ${escHTML(p.nombre)} del inventario?`, 'Borrar', true);
+    if (!ok) return;
+    inventario = inventario.filter(x => x.id !== id);
+    guardarInventario();
+    renderInventario();
+    mostrarToast('Producto borrado');
+    return;
+  }
+  const cambioCantidad = Number(f.cantidad) !== Number(p.cantidad);
+  p.nombre = f.nombre;
+  p.unidad = f.unidad;
+  p.minimo = f.minimo;
+  if (cambioCantidad) {
+    p.cantidad = f.cantidad;
+    agregarMovimientoInv(p, 'conteo', f.cantidad, 'Corregido a mano');
+  }
+  guardarInventario();
+  renderInventario();
+  mostrarToast('Producto guardado');
+}
+
+async function entradaInventario(id) {
+  const p = getProductoInv(id);
+  if (!p) return;
+  const f = await modalFormulario(`Entrada de ${escHTML(p.nombre)}`, [
+    { id: 'cantidad', label: `Cuántos ${escHTML(p.unidad || 'unidades')} entraron`, tipo: 'number', placeholder: '0' },
+    { id: 'nota', label: 'Dónde se compró (opcional)', placeholder: 'Ej. Vidri, Mothers' }
+  ], 'Sumar');
+  if (!f) return;
+  const cant = numInv(f.cantidad);
+  if (!(cant > 0)) { mostrarToast('Escribe una cantidad mayor que 0', 'error'); return; }
+  p.cantidad = Math.round((Number(p.cantidad) + cant) * 100) / 100;
+  agregarMovimientoInv(p, 'entrada', cant, (f.nota || '').trim());
+  guardarInventario();
+  renderInventario();
+  mostrarToast(`${p.nombre}: ahora hay ${textoCantidadInv(p)}`);
+}
+
+async function usoInventario(id) {
+  const p = getProductoInv(id);
+  if (!p) return;
+  const f = await modalFormulario(`Usaste ${escHTML(p.nombre)}`, [
+    { id: 'cantidad', label: `Cuántos ${escHTML(p.unidad || 'unidades')} se usaron`, tipo: 'number', placeholder: '0' }
+  ], 'Restar');
+  if (!f) return;
+  const cant = numInv(f.cantidad);
+  if (!(cant > 0)) { mostrarToast('Escribe una cantidad mayor que 0', 'error'); return; }
+  const antes = Number(p.cantidad) || 0;
+  p.cantidad = Math.max(0, Math.round((antes - cant) * 100) / 100);
+  agregarMovimientoInv(p, 'uso', Math.min(cant, antes), '');
+  guardarInventario();
+  renderInventario();
+  mostrarToast(productoBajo(p) ? `${p.nombre}: queda ${textoCantidadInv(p)}, toca comprar` : `${p.nombre}: quedan ${textoCantidadInv(p)}`, productoBajo(p) ? 'error' : null);
+}
+
+// Conteo rápido: corrige todas las cantidades a mano de una vez
+function conteoInventario() {
+  if (!inventario.length) { mostrarToast('Primero agrega productos con "+ Producto"', 'error'); return; }
+  const orden = inventario.slice().sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+  _modalRender(`
+    <div class="modal-title">Conteo de la semana</div>
+    <div class="modal-msg">Escribe lo que hay ahora de cada producto.</div>
+    <div style="max-height:55vh; overflow-y:auto;">
+      ${orden.map(p => `
+        <div class="inv-conteo-fila">
+          <div class="inv-conteo-nombre">${escHTML(p.nombre)}<small>${escHTML(p.unidad || 'unidades')}</small></div>
+          <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="invConteo_${p.id}" value="${escHTML(fmtCantidadInv(p.cantidad))}">
+        </div>`).join('')}
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Cancelar</button>
+      <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">Guardar conteo</button>
+    </div>
+  `);
+  document.getElementById('modalBtnCancelar').onclick = cerrarModal;
+  document.getElementById('modalBtnConfirmar').onclick = () => {
+    const nuevos = {};
+    for (const p of orden) {
+      const v = numInv(document.getElementById(`invConteo_${p.id}`).value);
+      if (!(v >= 0)) { mostrarToast(`Revisa la cantidad de ${p.nombre}`, 'error'); return; }
+      nuevos[p.id] = Math.round(v * 100) / 100;
+    }
+    let cambiados = 0;
+    const hoy = hoyISO();
+    orden.forEach(p => {
+      if (Number(p.cantidad) !== nuevos[p.id]) {
+        p.cantidad = nuevos[p.id];
+        agregarMovimientoInv(p, 'conteo', nuevos[p.id], '');
+        cambiados++;
+      }
+      p.contado = hoy;
+    });
+    cerrarModal();
+    guardarInventario();
+    renderInventario();
+    mostrarToast(cambiados ? `Conteo guardado, ${cambiados} ${cambiados === 1 ? 'producto corregido' : 'productos corregidos'}` : 'Conteo guardado, todo igual');
+  };
+}
+
+// Al registrar un gasto: ¿parece una compra de producto? Devuelve el producto, true (compra
+// sin producto claro) o null
+function productoParaGasto(concepto) {
+  if (!inventario.length) return null;
+  const c = normalizarTexto(concepto || '');
+  if (!c) return null;
+  const producto = inventario.find(p => {
+    const n = normalizarTexto(p.nombre || '');
+    return n && (c.includes(n) || n.split(' ').some(w => w.length > 3 && c.includes(w)));
+  });
+  if (producto) return producto;
+  return PALABRAS_COMPRA_INVENTARIO.some(w => c.includes(w)) ? true : null;
+}
+
+function elegirProductoEntrada() {
+  if (!inventario.length) return;
+  const orden = inventario.slice().sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+  _modalRender(`
+    <div class="modal-title">¿Qué producto entró?</div>
+    <div style="max-height:55vh; overflow-y:auto;">
+      ${orden.map(p => `<button class="inv-elegir" data-id="${escHTML(p.id)}">${escHTML(p.nombre)} <span style="color:#999; font-weight:400;">· quedan ${escHTML(textoCantidadInv(p))}</span></button>`).join('')}
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Cancelar</button>
+    </div>
+  `);
+  document.getElementById('modalBtnCancelar').onclick = cerrarModal;
+  document.querySelectorAll('.inv-elegir').forEach(b => {
+    b.onclick = () => { const id = b.getAttribute('data-id'); cerrarModal(); entradaInventario(id); };
+  });
+}
+
+// ===================================================================================
 // NUBE: inicio de sesión con Google y todos los datos en Firebase (no solo las ventas)
 // -----------------------------------------------------------------------------------
 // - Para entrar hay que iniciar sesión con una cuenta de Google que esté en el equipo
@@ -6949,7 +7408,7 @@ let migracionHecha = false;
 const nubeEstado = { meses: {}, listas: {}, docs: {} }; // último estado conocido en la nube (texto estable), para subir solo lo que cambió
 let nubeListeners = [];
 let ultimoVentasDia = null;      // { key, dia, items } del día escuchado en Ventas, para no pisarlo con la copia del mes
-const LISTAS_NUBE = ['caja', 'pagos', 'anticipos', 'clientes'];
+const LISTAS_NUBE = ['caja', 'pagos', 'anticipos', 'clientes', 'inventario'];
 
 function refMesNube(key) { return db.collection('andrade_meses').doc(key.replace(/^andrade_/, '')); }
 function refDatoNube(nombre) { return db.collection('andrade_datos').doc(nombre); }
@@ -7091,6 +7550,7 @@ function programarRefrescoPantalla() {
       renderCaja();
       renderPagos();
       renderClientes();
+      renderInventario();
       if (tabActual === 'ventas' && ventaDiaSeleccionado) {
         renderTeamGridVentas();
         renderDiaTrabajoVentas();
@@ -7149,13 +7609,14 @@ function aplicarDatoDeNube(nombre, data) {
     Object.keys(items).forEach(id => { estado[id] = jsonEstable(items[id]); });
     nubeEstado.listas[nombre] = estado;
     const lista = listaDesdeMapa(items);
-    const actual = nombre === 'caja' ? caja : nombre === 'pagos' ? pagos : nombre === 'clientes' ? clientes : anticipos;
+    const actual = nombre === 'caja' ? caja : nombre === 'pagos' ? pagos : nombre === 'clientes' ? clientes : nombre === 'inventario' ? inventario : anticipos;
     if (jsonEstable(listaDesdeMapa(Object.fromEntries(actual.map(x => [String(x.id), x])))) === jsonEstable(lista)) return false;
     respaldarLocal('andrade_' + nombre, localStorage.getItem('andrade_' + nombre));
     if (nombre === 'caja') caja = lista;
     if (nombre === 'pagos') pagos = lista;
     if (nombre === 'anticipos') anticipos = lista;
     if (nombre === 'clientes') clientes = lista;
+    if (nombre === 'inventario') inventario = lista;
     localStorage.setItem('andrade_' + nombre, JSON.stringify(lista));
     return true;
   }
@@ -7475,6 +7936,7 @@ function iniciarApp() {
   cargarCaja();
   cargarPagos();
   cargarClientes();
+  cargarInventario();
 
   // Establecer mes actual en el selector
   document.getElementById('mesSelector').value = mesActual;
