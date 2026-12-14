@@ -1722,6 +1722,17 @@ body {
   text-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
 
+.quincena-barra {
+  position: relative;
+  height: 12px;
+  background: rgba(255,255,255,0.3);
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 14px 0 6px;
+}
+.quincena-barra-fill { height: 100%; background: #fff; border-radius: 6px; }
+.quincena-barra-texto { font-size: 13px; font-weight: 700; text-align: right; }
+
 .alert-message {
   font-size: 13px;
   line-height: 1.5;
@@ -3312,9 +3323,19 @@ function generarPanelQuincenaActual() {
     }
   }
   
-  const pctMeta = (ingresoQuincena / META_QUINCENAL * 100).toFixed(0);
+  const pctMeta = Math.round(ingresoQuincena / META_QUINCENAL * 100);
   const falta = META_QUINCENAL - ingresoQuincena;
-  const necesitaPorDia = diasRestantes > 0 ? (falta / diasRestantes).toFixed(0) : 0;
+  const necesitaPorDia = diasRestantes > 0 ? Math.ceil(falta / diasRestantes) : 0;
+  const diasTexto = n => n === 1 ? '1 día' : `${n} días`;
+  let mensaje;
+  if (falta <= 0) {
+    mensaje = `Meta cumplida: vas <strong>$${Math.abs(falta).toFixed(0)} arriba</strong>.` +
+      (diasRestantes > 0 ? ` Quedan ${diasTexto(diasRestantes)} hábiles en la quincena.` : '');
+  } else if (diasRestantes > 0) {
+    mensaje = `Faltan <strong>$${falta.toFixed(0)}</strong>: necesitas <strong>$${necesitaPorDia}/día</strong> en los ${diasTexto(diasRestantes)} hábiles que quedan en la quincena.`;
+  } else {
+    mensaje = `La quincena cerró a <strong>$${falta.toFixed(0)}</strong> de la meta.`;
+  }
   
   let panelClass = 'alert-panel';
   if (pctMeta >= 100) panelClass += ' success';
@@ -3333,20 +3354,10 @@ function generarPanelQuincenaActual() {
           <div class="alert-label">Meta</div>
           <div class="alert-value">$${META_QUINCENAL}</div>
         </div>
-        <div class="alert-item">
-          <div class="alert-label">Faltan</div>
-          <div class="alert-value">$${Math.max(0, falta).toFixed(0)}</div>
-        </div>
-        <div class="alert-item">
-          <div class="alert-label">Progreso</div>
-          <div class="alert-value">${pctMeta}%</div>
-        </div>
       </div>
-      ${diasRestantes > 0 ? `
-        <div class="alert-message">
-          Necesitas <strong>$${necesitaPorDia}/día</strong> los próximos ${diasRestantes} días para alcanzar la meta quincenal
-        </div>
-      ` : ''}
+      <div class="quincena-barra"><div class="quincena-barra-fill" style="width:${Math.min(100, Math.max(0, pctMeta))}%"></div></div>
+      <div class="quincena-barra-texto">${pctMeta}% de la meta</div>
+      <div class="alert-message">${mensaje}</div>
     </div>
   `;
 }
@@ -3379,11 +3390,25 @@ function generarPanelProyeccion() {
   const promedioDiario = diasTrabajados > 0 ? (ingresoTotal / diasTrabajados) : 0;
   const diasEnMes = new Date(yearActual, mesActual + 1, 0).getDate();
   const diasRestantesMes = Math.max(0, diasEnMes - diaActual);
-  const diasHabilesRestantes = Math.floor(diasRestantesMes * 0.85); // Asumiendo 85% días hábiles
+  // Días hábiles que quedan en el mes: igual que en la quincena, todos menos domingos
+  let diasHabilesRestantes = 0;
+  for (let d = diaActual + 1; d <= diasEnMes; d++) {
+    if (new Date(yearActual, mesActual, d).getDay() !== 0) diasHabilesRestantes++;
+  }
   
   const proyeccionMes = ingresoTotal + (promedioDiario * diasHabilesRestantes);
   const diferenciaMeta = proyeccionMes - META_MENSUAL;
-  const necesitaPorDia = diasHabilesRestantes > 0 ? ((META_MENSUAL - ingresoTotal) / diasHabilesRestantes).toFixed(0) : 0;
+  const faltaMes = META_MENSUAL - ingresoTotal;
+  const necesitaPorDia = diasHabilesRestantes > 0 ? Math.ceil(faltaMes / diasHabilesRestantes) : 0;
+  const filaNecesitas = faltaMes <= 0
+    ? `<div class="projection-row">
+          <span class="projection-label">Meta del mes ($${META_MENSUAL}):</span>
+          <span class="projection-value positive">Cumplida, +$${Math.abs(faltaMes).toFixed(0)}</span>
+        </div>`
+    : `<div class="projection-row">
+          <span class="projection-label">Para llegar a $${META_MENSUAL} necesitas:</span>
+          <span class="projection-value ${necesitaPorDia <= promedioDiario ? 'positive' : 'negative'}">$${necesitaPorDia}/día</span>
+        </div>`;
   
   container.innerHTML = `
     <div class="projection-panel">
@@ -3392,21 +3417,16 @@ function generarPanelProyeccion() {
         <div class="projection-row">
           <span class="projection-label">Al ritmo actual llegarás a:</span>
           <span class="projection-value ${diferenciaMeta >= 0 ? 'positive' : 'negative'}">
-            $${proyeccionMes.toFixed(0)}
+            $${proyeccionMes.toFixed(0)} <span style="font-size:12px; color:#999; font-weight:600;">de $${META_MENSUAL}</span>
           </span>
         </div>
         <div class="projection-row">
           <span class="projection-label">Promedio diario actual:</span>
           <span class="projection-value">$${promedioDiario.toFixed(0)}</span>
         </div>
+        ${filaNecesitas}
         <div class="projection-row">
-          <span class="projection-label">Para llegar a meta necesitas:</span>
-          <span class="projection-value ${necesitaPorDia <= promedioDiario ? 'positive' : 'negative'}">
-            $${necesitaPorDia}/día
-          </span>
-        </div>
-        <div class="projection-row">
-          <span class="projection-label">Días hábiles restantes:</span>
+          <span class="projection-label">Días hábiles que quedan en el mes:</span>
           <span class="projection-value">${diasHabilesRestantes}</span>
         </div>
       </div>
