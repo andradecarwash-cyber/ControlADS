@@ -2235,7 +2235,7 @@ body {
 /* Acceso Tablet: solo Ventas e Inventario, sin borrar ni precios */
 body.modo-tablet .solo-personal { display: none !important; }
 body.modo-tablet .bottom-nav { grid-template-columns: repeat(3, 1fr); }
-body.modo-tablet #tab-ajustes .settings-container > :not(#grupoCuentaNube) { display: none !important; }
+body.modo-tablet #tab-ajustes .settings-container > :not(#grupoCuentaNube):not(#bloqueCerrarSesion) { display: none !important; }
 body.modo-tablet .cli-fila { cursor: default; }
 .btn-anular-tablet { background: white; color: #B3253D; border: 1.5px solid #B3253D; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
 </style>
@@ -2606,7 +2606,6 @@ body.modo-tablet .cli-fila { cursor: default; }
         <div id="listaEquipo"></div>
         <button class="btn btn-secondary" onclick="agregarMiembroEquipo()">Dar acceso a alguien</button>
       </div>
-      <button class="btn" style="background:#eceef2; color:#333;" onclick="cerrarSesion()">Cerrar sesión</button>
     </details>
 
     <details class="mas-seccion mas-libre" data-seccion="nomina">
@@ -2714,6 +2713,10 @@ body.modo-tablet .cli-fila { cursor: default; }
         <span class="settings-value">2026</span>
       </div>
     </details>
+
+    <div id="bloqueCerrarSesion" style="display:none; margin-top: 10px;">
+      <button class="btn" style="background:#eceef2; color:#333;" onclick="cerrarSesion()">Cerrar sesión</button>
+    </div>
   </div>
 </div>
 
@@ -8455,6 +8458,8 @@ function cerrarSesion() {
 function actualizarCuentaNube() {
   const grupo = document.getElementById('grupoCuentaNube');
   if (!grupo) return;
+  const bloqueSalir = document.getElementById('bloqueCerrarSesion');
+  if (bloqueSalir) bloqueSalir.style.display = usuarioActual ? '' : 'none';
   if (!usuarioActual) { grupo.style.display = 'none'; return; }
   grupo.style.display = '';
   document.getElementById('cuentaCorreo').textContent = usuarioActual.email || '-';
