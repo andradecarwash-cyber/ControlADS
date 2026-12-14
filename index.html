@@ -1208,6 +1208,21 @@ body {
   margin-top: 10px;
 }
 
+
+/* Nómina compacta: una línea por persona, se abre al tocar */
+.nomina-fila { background: linear-gradient(135deg, #0a0f18 0%, #1a1f28 100%); color: white; border-radius: 14px; margin-bottom: 10px; box-shadow: 0 3px 10px rgba(0,0,0,0.12); overflow: hidden; }
+.nomina-fila-top { width: 100%; display: flex; align-items: center; gap: 10px; padding: 14px 16px; background: none; border: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nomina-nombre { flex: 1; font-weight: 700; color: #e0566d; font-size: 15px; min-width: 0; }
+.nomina-rol { font-weight: 400; font-size: 12px; color: rgba(255,255,255,0.55); margin-left: 4px; }
+.nomina-dias { font-size: 13px; color: rgba(255,255,255,0.75); white-space: nowrap; }
+.nomina-total { font-size: 17px; font-weight: 700; min-width: 54px; text-align: right; }
+.nomina-chevron { color: rgba(255,255,255,0.5); transition: transform 0.2s; font-size: 18px; }
+.nomina-fila.abierta .nomina-chevron { transform: rotate(90deg); }
+.nomina-detalle { display: none; padding: 0 16px 12px; }
+.nomina-fila.abierta .nomina-detalle { display: block; }
+.nomina-detalle .payroll-row { border-top: 1px solid rgba(255,255,255,0.15); border-bottom: none; }
+.nomina-eliminar { background: none; border: none; color: #ff6b6b; font-size: 13px; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 8px 0 0; }
+
 /* Tarjeta de quincena en bloques: entra / sale / queda */
 .q-block {
   background: rgba(255,255,255,0.05);
@@ -2594,7 +2609,7 @@ body.modo-tablet .cli-fila { cursor: default; }
     </div>
     
     <div class="hint">
-      Toca "Pago por día" para editar salarios, o "" para quitar a alguien del equipo
+      Toca una persona para cambiar su pago por día o quitarla del equipo
     </div>
     
     <div class="section-header" style="margin-top: 30px;">ANTICIPOS</div>
@@ -2949,35 +2964,61 @@ function guardarSalarios() {
   nubeGuardarDoc('operarios', operarios);
 }
 
+// Días y pago de cada persona en el mes abierto (lo mismo que cuenta el Resumen)
+function nominaDelMes() {
+  const res = {};
+  operarios.forEach(op => { res[op.id] = { dias: 0, pago: 0 }; });
+  Object.keys(datos).forEach(dia => {
+    const d = datos[dia];
+    if (!d || !d.abierto) return;
+    operarios.forEach(op => {
+      if (d[op.id]) {
+        res[op.id].dias++;
+        res[op.id].pago += pagoDelDia(dia, op.id);
+      }
+    });
+  });
+  return res;
+}
+
+const nominaFilasAbiertas = new Set();
+function toggleNominaFila(id) {
+  if (nominaFilasAbiertas.has(id)) nominaFilasAbiertas.delete(id); else nominaFilasAbiertas.add(id);
+  const fila = document.getElementById('nominaFila_' + id);
+  if (fila) fila.classList.toggle('abierta', nominaFilasAbiertas.has(id));
+}
+
 function renderNominaOperarios() {
   const cont = document.getElementById('nominaOperarios');
   if (!cont) return;
-  
+
   // Mostrar activos, más cualquier inactivo que tenga días trabajados este mes (para no perder el registro)
   const visibles = operarios.filter(op => op.activo || diasTrabajadosOperario(op.id) > 0);
-  
-  cont.innerHTML = visibles.map(op => `
-    <div class="payroll-card">
-      <h3>
-        ${op.nombre}${op.rol ? ` (${op.rol})` : ''}
-        ${!op.activo ? ' <span style="font-size:11px; opacity:0.6; font-weight:400;">· inactivo</span>' : ''}
-        <button onclick="eliminarOperario('${op.id}')" style="float:right; background:none; border:none; color:#f44336; font-size:11px; font-weight:600; text-decoration:underline; cursor:pointer;">Eliminar</button>
-      </h3>
-      <div class="payroll-row">
-        <span>Días trabajados:</span>
-        <span id="dias_${op.id}">0</span>
+  // Los números se ponen aquí mismo: antes salían en 0 cuando la nube refrescaba la pantalla
+  const nomina = nominaDelMes();
+
+  cont.innerHTML = visibles.map(op => {
+    const n = nomina[op.id] || { dias: 0, pago: 0 };
+    return `
+    <div class="nomina-fila ${nominaFilasAbiertas.has(op.id) ? 'abierta' : ''}" id="nominaFila_${op.id}">
+      <button type="button" class="nomina-fila-top" onclick="toggleNominaFila('${op.id}')">
+        <span class="nomina-nombre">${escHTML(op.nombre)}${op.rol ? `<span class="nomina-rol">${escHTML(op.rol)}</span>` : ''}${!op.activo ? '<span class="nomina-rol">· inactivo</span>' : ''}</span>
+        <span class="nomina-dias"><span id="dias_${op.id}">${n.dias}</span> ${n.dias === 1 ? 'día' : 'días'}</span>
+        <span class="nomina-total" id="pago_total_${op.id}">$${n.pago.toFixed(0)}</span>
+        <span class="nomina-chevron">›</span>
+      </button>
+      <div class="nomina-detalle">
+        <div class="payroll-row editable" onclick="editarSalario('${op.id}')">
+          <span>Pago por día</span>
+          <span class="payroll-value" id="salario_${op.id}">$${op.salario}</span>
+        </div>
+        <button type="button" class="nomina-eliminar" onclick="eliminarOperario('${op.id}')">Eliminar</button>
       </div>
-      <div class="payroll-row editable" onclick="editarSalario('${op.id}')">
-        <span>Pago por día:</span>
-        <span class="payroll-value" id="salario_${op.id}">$${op.salario}</span>
-      </div>
-      <div class="payroll-row total">
-        <span>Total a pagar:</span>
-        <span id="pago_total_${op.id}">$0</span>
-      </div>
-    </div>
-  `).join('');
-  
+    </div>`;
+  }).join('');
+  const totalEl = document.getElementById('nominaTotalModal');
+  if (totalEl) totalEl.textContent = `$${Object.values(nomina).reduce((sum, x) => sum + x.pago, 0).toFixed(0)}`;
+
   const btnAgregar = document.getElementById('btnAgregarOperario');
   if (!btnAgregar) {
     const btn = document.createElement('button');
@@ -3816,6 +3857,8 @@ function actualizarTotales() {
     const diasEl = document.getElementById(`dias_${id}`);
     const pagoEl = document.getElementById(`pago_total_${id}`);
     if (diasEl) diasEl.textContent = pagoPorOperario[id].dias;
+    const diasTxt = diasEl && diasEl.nextSibling;
+    if (diasTxt && diasTxt.nodeType === 3) diasTxt.textContent = pagoPorOperario[id].dias === 1 ? ' día' : ' días';
     if (pagoEl) pagoEl.textContent = `$${pagoPorOperario[id].pago.toFixed(0)}`;
   });
   document.getElementById('nominaTotalModal').textContent = `$${nominaTotal.toFixed(0)}`;
