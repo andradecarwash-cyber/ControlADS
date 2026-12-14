@@ -1579,6 +1579,20 @@ body {
   border-color: #B3253D;
 }
 
+.goal-input[readonly] {
+  border-color: transparent;
+  background: #f5f5f5;
+  color: #333;
+  cursor: default;
+}
+
+.goal-ritmo {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #666;
+}
+.goal-ritmo strong { color: #B3253D; }
+
 /* Caja (pestaña Ventas) */
 .caja-card {
   background: white;
@@ -2320,8 +2334,9 @@ body {
           </div>
           <div class="goal-stats">
             <span>Progreso: <span class="goal-stat-value" id="pctMensual">0%</span></span>
-            <span>Faltan: <span class="goal-stat-value" id="faltaMensual">$0</span></span>
+            <span id="faltaMensualLinea">Faltan: <span class="goal-stat-value" id="faltaMensual">$0</span></span>
           </div>
+          <div class="goal-ritmo" id="ritmoMensual"></div>
         </div>
       </div>
       
@@ -2350,7 +2365,7 @@ body {
           </div>
           <div class="goal-stats">
             <span>Progreso: <span class="goal-stat-value" id="pctQuincenal">0%</span></span>
-            <span>Faltan: <span class="goal-stat-value" id="faltaQuincenal">$0</span></span>
+            <span id="faltaQuincenalLinea">Faltan: <span class="goal-stat-value" id="faltaQuincenal">$0</span></span>
           </div>
         </div>
       </div>
@@ -2379,8 +2394,7 @@ body {
             <div class="goal-progress-fill" id="progressDiaria" style="width: 0%"></div>
           </div>
           <div class="goal-stats">
-            <span>Hoy: <span class="goal-stat-value" id="hoyIngreso">$0</span></span>
-            <span>Promedio: <span class="goal-stat-value" id="promedioDiario">$0</span></span>
+            <span>Promedio por día abierto: <span class="goal-stat-value" id="promedioDiario">$0</span></span>
           </div>
         </div>
       </div>
@@ -4532,11 +4546,18 @@ function guardarMetas() {
 
 function editarMeta(tipo) {
   const input = document.getElementById(`meta${tipo.charAt(0).toUpperCase() + tipo.slice(1)}`);
+  const card = input.closest ? input.closest('.goal-card') : null;
+  const boton = card ? card.querySelector('.goal-edit') : null;
+  // Si ya se está editando, el botón (ahora "Guardar") solo cierra la edición
+  if (!input.readOnly) { input.blur(); return; }
   input.readOnly = false;
+  if (boton) boton.textContent = 'Guardar';
   input.focus();
   input.select();
+  input.onkeydown = function(e) { if (e.key === 'Enter') input.blur(); };
   
   input.onblur = function() {
+    if (boton) boton.textContent = 'Editar';
     const nuevoValor = parseFloat(input.value);
     if (!isNaN(nuevoValor) && nuevoValor > 0) {
       metas[tipo] = nuevoValor;
@@ -4547,16 +4568,27 @@ function editarMeta(tipo) {
   };
 }
 
+// "Faltan: $X" o, si ya se pasó la meta, "Meta cumplida: vas $X arriba"
+function textoFaltaMeta(idLinea, falta) {
+  const el = document.getElementById(idLinea);
+  if (!el) return;
+  el.innerHTML = falta > 0
+    ? `Faltan: <span class="goal-stat-value">$${falta.toFixed(0)}</span>`
+    : `Meta cumplida: vas <span class="goal-stat-value" style="color:#4CAF50;">$${Math.abs(falta).toFixed(0)} arriba</span>`;
+}
+
 function actualizarMetas() {
   metas.mensual = parseFloat(document.getElementById('metaMensual').value) || 1680;
   metas.quincenal = parseFloat(document.getElementById('metaQuincenal').value) || 840;
   metas.diaria = parseFloat(document.getElementById('metaDiaria').value) || 56;
   
-  let ingresoTotal = 0, diasTrabajados = 0, ingresoHoy = 0;
+  let ingresoTotal = 0, diasTrabajados = 0, ingresoHoy = 0, diasQueQuedan = 0;
   const hoy = new Date();
   const diaHoy = hoy.getDate();
   const mesHoy = hoy.getMonth();
   const yearHoy = hoy.getFullYear();
+  const esMesEnCurso = mesHoy === mesActual && yearHoy === yearActual;
+  const esMesFuturo = yearActual > yearHoy || (yearActual === yearHoy && mesActual > mesHoy);
   
   const numQuincenaActual = getQuincena(diaHoy);
   let ingresoQuincenaActual = 0;
@@ -4565,7 +4597,11 @@ function actualizarMetas() {
     const d = datos[dia];
     if (d.abierto) {
       ingresoTotal += d.ingreso;
-      diasTrabajados++;
+      // Promedio: solo días abiertos que ya pasaron (o hoy), no los que vienen
+      const yaPaso = !esMesFuturo && (!esMesEnCurso || parseInt(dia) <= diaHoy);
+      if (yaPaso) diasTrabajados++;
+      // Ritmo: días abiertos desde hoy hasta fin de mes
+      if (esMesEnCurso && parseInt(dia) >= diaHoy) diasQueQuedan++;
       
       const numQuincena = getQuincena(parseInt(dia));
       if (numQuincena === numQuincenaActual) {
@@ -4584,7 +4620,13 @@ function actualizarMetas() {
   document.getElementById('metaMensualActual').textContent = `$${ingresoTotal.toFixed(0)}`;
   document.getElementById('progressMensual').style.width = Math.min(pctMensual, 100) + '%';
   document.getElementById('pctMensual').textContent = pctMensual + '%';
-  document.getElementById('faltaMensual').textContent = `$${faltaMensual.toFixed(0)}`;
+  textoFaltaMeta('faltaMensualLinea', metas.mensual - ingresoTotal);
+  const ritmo = document.getElementById('ritmoMensual');
+  if (ritmo) {
+    ritmo.innerHTML = (esMesEnCurso && faltaMensual > 0 && diasQueQuedan > 0)
+      ? `Para llegar: unos <strong>$${Math.ceil(faltaMensual / diasQueQuedan)} por día</strong> en los ${diasQueQuedan} días abiertos que quedan.`
+      : '';
+  }
   
   const progMensual = document.getElementById('progressMensual');
   if (pctMensual >= 100) progMensual.className = 'goal-progress-fill';
@@ -4598,7 +4640,7 @@ function actualizarMetas() {
   document.getElementById('metaQuincenalActual').textContent = `$${ingresoQuincenaActual.toFixed(0)}`;
   document.getElementById('progressQuincenal').style.width = Math.min(pctQuincenal, 100) + '%';
   document.getElementById('pctQuincenal').textContent = pctQuincenal + '%';
-  document.getElementById('faltaQuincenal').textContent = `$${faltaQuincenal.toFixed(0)}`;
+  textoFaltaMeta('faltaQuincenalLinea', metas.quincenal - ingresoQuincenaActual);
   
   const progQuincenal = document.getElementById('progressQuincenal');
   if (pctQuincenal >= 100) progQuincenal.className = 'goal-progress-fill';
@@ -4611,7 +4653,6 @@ function actualizarMetas() {
   const pctDiaria = (ingresoHoy / metas.diaria * 100).toFixed(0);
   document.getElementById('metaDiariaActual').textContent = `$${ingresoHoy.toFixed(0)}`;
   document.getElementById('progressDiaria').style.width = Math.min(pctDiaria, 100) + '%';
-  document.getElementById('hoyIngreso').textContent = `$${ingresoHoy.toFixed(0)}`;
   document.getElementById('promedioDiario').textContent = `$${promedio.toFixed(0)}`;
   
   const progDiaria = document.getElementById('progressDiaria');
