@@ -647,6 +647,26 @@ body {
   gap: 12px;
 }
 
+/* Día cerrado: una sola línea; tocando el encabezado se ve el formulario */
+.day-card.cerrado { padding: 12px 20px; }
+.day-card.cerrado .day-header { margin-bottom: 0; cursor: pointer; }
+.day-card.cerrado .day-date { display: none; }
+.day-card.cerrado .day-fields { display: none; }
+.day-card.cerrado.ver .day-header { margin-bottom: 15px; }
+.day-card.cerrado.ver .day-fields { display: grid; }
+.day-cerrado-hint { font-size: 12px; color: #999; margin-left: 8px; font-weight: 500; }
+.day-card:not(.cerrado) .day-cerrado-hint { display: none; }
+
+/* Ingreso, gastos y servicios en una fila */
+.day-fila3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+.day-fila3 .field-input { padding: 10px 4px; }
+.day-fila3 .field-label { margin-bottom: 4px; }
+.detalle-mini { display: block; text-align: center; margin-top: 4px; min-height: 14px; }
+
 .field-label {
   font-size: 11px;
   font-weight: 600;
@@ -2704,14 +2724,15 @@ function generarDias() {
     const nombreDia = DIAS_SEMANA[fecha.getDay()];
     
     const dayCard = document.createElement('div');
-    dayCard.className = 'day-card';
+    dayCard.className = 'day-card' + (data.abierto ? '' : ' cerrado');
     dayCard.id = `dia_${dia}`;
     
     dayCard.innerHTML = `
-      <div class="day-header">
+      <div class="day-header" onclick="if (event.target.closest('.toggle-btn')) return; const c = this.closest('.day-card'); if (c.classList.contains('cerrado')) c.classList.toggle('ver');">
         <div>
           <span class="day-title">${nombreDia} ${dia}</span>
           ${esHoy ? '<span class="badge-today">HOY</span>' : ''}
+          <span class="day-cerrado-hint">· Cerrado</span>
           <div class="day-date">${fecha.toLocaleDateString('es-ES', {month: 'long', day: 'numeric'})}</div>
         </div>
         <button class="toggle-btn ${data.abierto ? '' : 'closed'}" onclick="toggleDia(${dia})">
@@ -2720,36 +2741,32 @@ function generarDias() {
       </div>
       
       <div class="day-fields">
-        <div>
-          <div class="field-label" style="display:flex; justify-content:space-between; align-items:center;">
-            <span>Ingreso</span>
-            <span class="detalle-toggle" id="notaVentasIngreso_${dia}" onclick="toggleDetalleVentas(${dia})">${(data.ventasDetalle && data.ventasDetalle.length) ? `${data.ventasDetalle.length} venta(s)` : ''}</span>
+        <div class="day-fila3">
+          <div>
+            <div class="field-label">Ingreso</div>
+            <input type="number" class="field-input" id="ingreso_${dia}"
+                   value="${data.ingreso || ''}" placeholder="$0.00" step="0.01"
+                   oninput="actualizarDia(${dia})" ${(data.ventasDetalle && data.ventasDetalle.length) ? 'readonly' : ''}>
+            <span class="detalle-toggle detalle-mini" id="notaVentasIngreso_${dia}" onclick="toggleDetalleVentas(${dia})">${(data.ventasDetalle && data.ventasDetalle.length) ? `${data.ventasDetalle.length} venta(s)` : ''}</span>
           </div>
-          <input type="number" class="field-input" id="ingreso_${dia}"
-                 value="${data.ingreso || ''}" placeholder="$0.00" step="0.01"
-                 oninput="actualizarDia(${dia})" ${(data.ventasDetalle && data.ventasDetalle.length) ? 'readonly' : ''}>
-          <div class="gastos-detalle" id="ventasDetalleDia_${dia}" style="display:none;"></div>
-        </div>
-        
-        <div>
-          <div class="field-label" style="display:flex; justify-content:space-between; align-items:center;">
-            <span>Gastos</span>
-            <span class="detalle-toggle" id="detalleToggle_${dia}" onclick="toggleDetalleGastos(${dia})">${etiquetaDetalleGastos(data)}</span>
+          <div>
+            <div class="field-label">Gastos</div>
+            <input type="number" class="field-input" id="gastos_${dia}"
+                   value="${data.gastos || ''}" placeholder="$0.00" step="0.01"
+                   oninput="actualizarDia(${dia})" ${(data.gastosDetalle && data.gastosDetalle.length) ? 'readonly' : ''}>
+            <span class="detalle-toggle detalle-mini" id="detalleToggle_${dia}" onclick="toggleDetalleGastos(${dia})">${etiquetaDetalleGastos(data)}</span>
           </div>
-          <input type="number" class="field-input" id="gastos_${dia}" 
-                 value="${data.gastos || ''}" placeholder="$0.00" step="0.01"
-                 oninput="actualizarDia(${dia})" ${(data.gastosDetalle && data.gastosDetalle.length) ? 'readonly' : ''}>
-          <div class="gastos-detalle" id="gastosDetalle_${dia}" style="display:none;">
-            <div class="gastos-detalle-lista" id="gastosDetalleLista_${dia}"></div>
-            <button type="button" class="gastos-add-btn" onclick="agregarGastoItem(${dia})">+ Agregar concepto</button>
+          <div>
+            <div class="field-label">Servicios</div>
+            <input type="number" class="field-input" id="servicios_${dia}"
+                   value="${data.servicios || ''}" placeholder="0"
+                   oninput="actualizarDia(${dia})" ${(data.ventasDetalle && data.ventasDetalle.length) ? 'readonly' : ''}>
           </div>
         </div>
-        
-        <div>
-          <div class="field-label">Servicios</div>
-          <input type="number" class="field-input" id="servicios_${dia}" 
-                 value="${data.servicios || ''}" placeholder="0"
-                 oninput="actualizarDia(${dia})" ${(data.ventasDetalle && data.ventasDetalle.length) ? 'readonly' : ''}>
+        <div class="gastos-detalle" id="ventasDetalleDia_${dia}" style="display:none;"></div>
+        <div class="gastos-detalle" id="gastosDetalle_${dia}" style="display:none;">
+          <div class="gastos-detalle-lista" id="gastosDetalleLista_${dia}"></div>
+          <button type="button" class="gastos-add-btn" onclick="agregarGastoItem(${dia})">+ Agregar concepto</button>
         </div>
         
         <div>
@@ -2764,7 +2781,7 @@ function generarDias() {
           <div class="pago-dia-grid" id="pagoDiaGrid_${dia}">${operarios.map(op => filaPagoHTML(dia, op.id, op.nombre)).join('')}</div>
         </div>
         
-        <div class="score" id="score_${dia}">-</div>
+        <div class="score" id="score_${dia}"></div>
       </div>
     `;
     
@@ -2986,6 +3003,9 @@ function toggleDia(dia) {
   const btn = document.querySelector(`#dia_${dia} .toggle-btn`);
   btn.textContent = datos[dia].abierto ? 'Abierto' : 'Cerrado';
   btn.className = `toggle-btn ${datos[dia].abierto ? '' : 'closed'}`;
+  const card = document.getElementById(`dia_${dia}`);
+  if (card) { card.classList.toggle('cerrado', !datos[dia].abierto); card.classList.remove('ver'); }
+  actualizarScore(dia);
   actualizarTotales();
   autoGuardar();
 }
@@ -3153,7 +3173,7 @@ function actualizarScore(dia) {
   
   // Si no está abierto, no mostrar nada
   if (!datos[dia].abierto) {
-    scoreDiv.textContent = '-';
+    scoreDiv.textContent = 'Día cerrado';
     scoreDiv.className = 'score';
     scoreDiv.style.background = '#f0f0f0';
     scoreDiv.style.color = '#999';
@@ -3162,26 +3182,26 @@ function actualizarScore(dia) {
   
   // Si hay ingreso, evaluar por meta
   if (ingreso >= META_DIARIA * 1.5) {
-    scoreDiv.textContent = 'Excelente';
+    scoreDiv.textContent = `Día excelente · $${ingreso.toFixed(0)} (meta diaria $${META_DIARIA})`;
     scoreDiv.className = 'score score-excelente';
   } else if (ingreso >= META_DIARIA) {
-    scoreDiv.textContent = 'Bueno';
+    scoreDiv.textContent = `Día bueno · $${ingreso.toFixed(0)} (meta diaria $${META_DIARIA})`;
     scoreDiv.className = 'score score-bueno';
   } else if (ingreso > META_DIARIA * 0.5) {
-    scoreDiv.textContent = 'Regular';
+    scoreDiv.textContent = `Día regular · $${ingreso.toFixed(0)} (meta diaria $${META_DIARIA})`;
     scoreDiv.className = 'score score-regular';
   } else if (ingreso > 0) {
-    scoreDiv.textContent = 'Bajo';
+    scoreDiv.textContent = `Día bajo · $${ingreso.toFixed(0)} (meta diaria $${META_DIARIA})`;
     scoreDiv.className = 'score score-bajo';
   } else if (trabajaron) {
     // Día sin ingreso pero alguien trabajó
-    scoreDiv.textContent = 'Trabajado';
+    scoreDiv.textContent = 'Trabajado, sin ventas registradas';
     scoreDiv.className = 'score';
     scoreDiv.style.background = '#FFA726';
     scoreDiv.style.color = 'white';
   } else {
     // Día abierto pero sin datos
-    scoreDiv.textContent = '-';
+    scoreDiv.textContent = `Sin ventas todavía (meta diaria $${META_DIARIA})`;
     scoreDiv.className = 'score';
     scoreDiv.style.background = '#f0f0f0';
     scoreDiv.style.color = '#999';
