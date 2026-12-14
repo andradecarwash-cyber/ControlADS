@@ -2028,6 +2028,32 @@ body {
 .inv-conteo-nombre { flex: 1; font-size: 14px; font-weight: 600; color: #222; }
 .inv-conteo-nombre small { display: block; font-weight: 400; color: #999; font-size: 11px; }
 .inv-conteo-fila input { width: 80px; margin: 0; text-align: right; }
+.inv-vistas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.inv-vistas .caja-tipo-btn { padding: 10px 4px; font-size: 13px; }
+.inv-total {
+  background: #0a0f18;
+  color: white;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+}
+.inv-total-label { font-size: 12px; color: #c9ccd3; font-weight: 600; }
+.inv-total-valor { font-size: 28px; font-weight: 800; margin-top: 2px; }
+.inv-total-sub { font-size: 12px; color: #c9ccd3; margin-top: 4px; }
+.inv-cat-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  color: #B3253D;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin: 14px 4px 6px;
+}
+.inv-equipo-precio { font-weight: 800; color: #0a0f18; font-size: 15px; white-space: nowrap; }
+.inv-equipo-precio.sin { color: #aaa; font-weight: 600; font-size: 12px; }
+.inv-margen-ok { color: #2e7d32; }
+.inv-margen-mal { color: #d32f2f; }
 .inv-elegir {
   display: block;
   width: 100%;
@@ -2485,13 +2511,33 @@ body {
 <!-- TAB: INVENTARIO -->
 <div id="tab-inventario" class="tab-content">
   <div class="dashboard">
-    <div id="avisoInventario"></div>
-    <div class="inv-botones">
-      <button class="inv-btn-principal" onclick="nuevoProductoInventario()">+ Producto</button>
-      <button class="inv-btn-principal inv-btn-secundario" onclick="conteoInventario()">Conteo de la semana</button>
+    <div class="inv-vistas">
+      <button type="button" class="caja-tipo-btn activo" id="invVista_productos" onclick="cambiarVistaInventario('productos')">Productos</button>
+      <button type="button" class="caja-tipo-btn" id="invVista_equipo" onclick="cambiarVistaInventario('equipo')">Equipo</button>
+      <button type="button" class="caja-tipo-btn" id="invVista_costos" onclick="cambiarVistaInventario('costos')">Costos</button>
     </div>
-    <div class="inv-conteo" id="ultimoConteoInventario"></div>
-    <div id="listaInventario"></div>
+
+    <div id="invSeccion_productos">
+      <div id="avisoInventario"></div>
+      <div class="inv-botones">
+        <button class="inv-btn-principal" onclick="nuevoProductoInventario()">+ Producto</button>
+        <button class="inv-btn-principal inv-btn-secundario" onclick="conteoInventario()">Conteo de la semana</button>
+      </div>
+      <div class="inv-conteo" id="ultimoConteoInventario"></div>
+      <div class="inv-conteo" id="valorProductosInventario"></div>
+      <div id="listaInventario"></div>
+    </div>
+
+    <div id="invSeccion_equipo" style="display:none;">
+      <div class="inv-total" id="valorEquipoInventario"></div>
+      <button class="inv-btn-principal" style="width:100%; margin-bottom:12px;" onclick="nuevoEquipoInventario()">+ Equipo</button>
+      <div id="listaEquipoInventario"></div>
+    </div>
+
+    <div id="invSeccion_costos" style="display:none;">
+      <div class="inv-conteo">Lo que cuesta en productos cada servicio, y lo que queda de su precio antes de pagar nómina. Toca un servicio para decir qué usa.</div>
+      <div id="listaCostosInventario"></div>
+    </div>
   </div>
 </div>
 
@@ -5670,6 +5716,7 @@ function mostrarToast(mensaje, tipo, accion) {
 
 function guardarCatalogoServicios() {
   localStorage.setItem('andrade_servicios', JSON.stringify(catalogoServicios));
+  if (typeof renderCostosInv === 'function') renderCostosInv();
   if (!firebaseDisponible) return;
   refCatalogos().set({ servicios: catalogoServicios, vehiculos: catalogoVehiculos }, { merge: true })
     .catch(err => console.error('Error guardando catálogo de servicios:', err));
@@ -7016,16 +7063,22 @@ function clienteDeVenta(idx) {
 }
 
 // ===================================================================================
-// INVENTARIO: productos del negocio (shampoo, cera, microfibras...)
-// - Cada producto: nombre, cantidad, unidad (galones, botes, unidades...) y el mínimo
-//   antes de volver a comprar. Si queda igual o menos que el mínimo, sale en rojo.
-// - "+ Entrada" suma lo que llegó (por ejemplo una compra en Vidri o Mothers) y "Usé"
-//   resta. Una vez por semana el "Conteo de la semana" corrige las cantidades a mano.
-// - Se guarda en el teléfono (andrade_inventario) y en la nube en andrade_datos/inventario
-//   { items: { id: {...} } }, igual que los clientes (lo cubren las mismas reglas).
-// - No toca la caja, los gastos ni los cálculos: solo lleva cantidades.
+// INVENTARIO: tres vistas dentro de la misma pestaña
+// - Productos: lo que se gasta (shampoo, cera, microfibras). Cantidad, unidad, mínimo antes
+//   de recomprar (sale en rojo) y precio de compra por unidad. "+ Entrada", "Usé" y el
+//   "Conteo de la semana".
+// - Equipo: lo que el negocio tiene (maquinaria, piso, luces...). Categoría, cantidad,
+//   precio de compra, fecha y estado. Arriba el total: cuánto vale el equipo.
+// - Costos: cuánto de cada producto usa cada servicio del catálogo, y con eso el costo en
+//   productos del servicio y lo que queda de su precio (antes de nómina).
+// - Todo va en la misma lista: el teléfono (andrade_inventario) y la nube en
+//   andrade_datos/inventario { items: { id: {...} } } (lo cubren las reglas actuales).
+//   Cada registro tiene tipo 'producto' o 'equipo'; el uso por servicio va en el producto
+//   (usos: { idServicio: cantidad }).
+// - No toca la caja, los gastos ni los cálculos del negocio: solo lleva cantidades y precios.
 // ===================================================================================
 let inventario = [];
+let vistaInventario = 'productos'; // 'productos' | 'equipo' | 'costos'
 
 const UNIDADES_INVENTARIO = ['galones', 'litros', 'botes', 'unidades', 'onzas', 'cajas', 'rollos', 'pares'];
 const UNIDAD_SINGULAR = {
@@ -7033,6 +7086,10 @@ const UNIDAD_SINGULAR = {
   onzas: 'onza', cajas: 'caja', rollos: 'rollo', pares: 'par'
 };
 const PALABRAS_COMPRA_INVENTARIO = ['vidri', 'mothers', 'compra', 'producto', 'shampoo', 'champu', 'cera', 'quimico', 'microfibra'];
+const CATEGORIAS_EQUIPO = ['Maquinaria', 'Piso', 'Luces', 'Herramientas', 'Mobiliario'];
+const ESTADOS_EQUIPO = ['Bueno', 'Regular', 'Necesita reparación'];
+// Nombres que son equipo, no producto (para pasar solos a Equipo lo que se agregó como producto)
+const PALABRAS_EQUIPO = ['hidrolavadora', 'aspiradora', 'pulidora', 'compresor', 'extractora', 'maquina', 'generador', 'lampara', 'reflector'];
 
 function cargarInventario() {
   try {
@@ -7051,29 +7108,65 @@ function guardarInventario() {
   actualizarBadgeInventario();
 }
 
-function numInv(v) {
-  const n = parseFloat(String(v == null ? '' : v).replace(',', '.'));
-  return isFinite(n) ? n : NaN;
+function esEquipo(p) { return p && p.tipo === 'equipo'; }
+function productosInv() { return inventario.filter(p => p && !esEquipo(p)); }
+function equiposInv() { return inventario.filter(esEquipo); }
+
+// Lo que se agregó antes como producto pero es una máquina pasa a Equipo (una sola vez por registro)
+function ordenarTiposInventario() {
+  let cambio = false;
+  inventario.forEach(p => {
+    if (!p || p.tipo) return;
+    const n = normalizarTexto(p.nombre || '');
+    if (PALABRAS_EQUIPO.some(w => n.includes(w))) {
+      p.tipo = 'equipo';
+      p.categoria = p.categoria || 'Maquinaria';
+      p.estado = p.estado || 'Bueno';
+      delete p.minimo;
+    } else {
+      p.tipo = 'producto';
+    }
+    cambio = true;
+  });
+  return cambio;
 }
 
-// 1 → "1", 1.5 → "1.5", 0.25 → "0.25"
+// Acepta "2", "1.5", "0,5" y fracciones como "1/3"
+function numInv(v) {
+  const t = String(v == null ? '' : v).trim().replace(',', '.');
+  if (/^\d+(\.\d+)?\s*\/\s*\d+(\.\d+)?$/.test(t)) {
+    const [a, b] = t.split('/').map(x => parseFloat(x));
+    return b > 0 ? a / b : NaN;
+  }
+  const n = parseFloat(t);
+  return isFinite(n) && /^-?\d*\.?\d+$/.test(t) ? n : NaN;
+}
+
+// 1 → "1", 1.5 → "1.5", 0.333 → "0.33"
 function fmtCantidadInv(n) {
   return String(Math.round((Number(n) || 0) * 100) / 100);
 }
 
+function fmtDinero(n) {
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  return '$' + (Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+}
+
+function singularUnidad(unidad) { return UNIDAD_SINGULAR[unidad] || unidad; }
+
 function textoCantidadInv(p, n) {
   const cant = n === undefined ? p.cantidad : n;
   const unidad = p.unidad || 'unidades';
-  const palabra = Number(cant) === 1 ? (UNIDAD_SINGULAR[unidad] || unidad) : unidad;
+  const palabra = Number(cant) === 1 ? singularUnidad(unidad) : unidad;
   return `${fmtCantidadInv(cant)} ${palabra}`;
 }
 
 function productoBajo(p) {
-  return p && Number(p.minimo) > 0 && Number(p.cantidad) <= Number(p.minimo);
+  return p && !esEquipo(p) && Number(p.minimo) > 0 && Number(p.cantidad) <= Number(p.minimo);
 }
 
 function productosBajos() {
-  return inventario.filter(productoBajo).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+  return productosInv().filter(productoBajo).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
 }
 
 function getProductoInv(id) { return inventario.find(p => p.id === id) || null; }
@@ -7090,6 +7183,12 @@ function fechaCortaInv(iso) {
   return `${DIAS_SEMANA[f.getDay()]} ${f.getDate()} ${MESES_CORTOS[f.getMonth()].toLowerCase()}`;
 }
 
+function fechaCompraInv(iso) {
+  if (!iso) return '';
+  const f = new Date(iso + 'T12:00:00');
+  return `${f.getDate()} ${MESES_CORTOS[f.getMonth()].toLowerCase()} ${f.getFullYear()}`;
+}
+
 function diasDesdeInv(iso) {
   if (!iso) return null;
   const a = new Date(iso + 'T12:00:00');
@@ -7098,7 +7197,7 @@ function diasDesdeInv(iso) {
 }
 
 function ultimoConteoInv() {
-  return inventario.reduce((m, p) => (p.contado && (!m || p.contado > m) ? p.contado : m), null);
+  return productosInv().reduce((m, p) => (p.contado && (!m || p.contado > m) ? p.contado : m), null);
 }
 
 function textoMovimientoInv(p) {
@@ -7111,6 +7210,20 @@ function textoMovimientoInv(p) {
   return `${que} · ${fechaCortaInv(m.fecha)}${m.nota ? ' · ' + m.nota : ''}`;
 }
 
+function valorProductosInv() {
+  return productosInv().reduce((s, p) => s + (Number(p.precio) > 0 ? Number(p.precio) * (Number(p.cantidad) || 0) : 0), 0);
+}
+
+function valorEquipoInv() {
+  return equiposInv().reduce((s, p) => s + (Number(p.precio) || 0) * (Number(p.cantidad) || 1), 0);
+}
+
+function categoriasEquipoUsadas() {
+  const usadas = equiposInv().map(p => p.categoria).filter(Boolean);
+  const extra = [...new Set(usadas)].filter(c => !CATEGORIAS_EQUIPO.includes(c)).sort((a, b) => a.localeCompare(b));
+  return CATEGORIAS_EQUIPO.concat(extra);
+}
+
 function actualizarBadgeInventario() {
   const badge = document.getElementById('badgeInventario');
   if (!badge) return;
@@ -7119,15 +7232,37 @@ function actualizarBadgeInventario() {
   badge.style.display = n > 0 ? '' : 'none';
 }
 
+function cambiarVistaInventario(v) {
+  vistaInventario = v;
+  renderInventario();
+  window.scrollTo(0, 0);
+}
+
 function renderInventario() {
+  if (ordenarTiposInventario()) guardarInventario();
   actualizarBadgeInventario();
+  ['productos', 'equipo', 'costos'].forEach(v => {
+    const b = document.getElementById('invVista_' + v);
+    if (b) b.classList.toggle('activo', vistaInventario === v);
+    const sec = document.getElementById('invSeccion_' + v);
+    if (sec) sec.style.display = vistaInventario === v ? '' : 'none';
+  });
+  renderProductosInv();
+  renderEquipoInv();
+  renderCostosInv();
+}
+
+// ---------- PRODUCTOS ----------
+function renderProductosInv() {
   const aviso = document.getElementById('avisoInventario');
   const lista = document.getElementById('listaInventario');
   const conteo = document.getElementById('ultimoConteoInventario');
+  const valor = document.getElementById('valorProductosInventario');
   if (!aviso || !lista) return;
+  const productos = productosInv();
 
   const bajos = productosBajos();
-  if (!inventario.length) {
+  if (!productos.length) {
     aviso.innerHTML = '';
   } else if (bajos.length) {
     aviso.innerHTML = `
@@ -7139,10 +7274,18 @@ function renderInventario() {
     aviso.innerHTML = `<div class="inv-aviso inv-ok"><div class="inv-aviso-titulo">Todo arriba del mínimo</div></div>`;
   }
 
+  if (valor) {
+    const total = valorProductosInv();
+    const sinPrecio = productos.filter(p => !(Number(p.precio) > 0)).length;
+    valor.textContent = !productos.length ? ''
+      : total > 0 ? `Lo que hay en productos vale ${fmtDinero(total)}` + (sinPrecio ? ` (falta el precio de ${sinPrecio})` : '')
+      : 'Ponle precio de compra a cada producto para ver cuánto vale lo que hay.';
+  }
+
   if (conteo) {
     const ultimo = ultimoConteoInv();
     const dias = diasDesdeInv(ultimo);
-    if (!inventario.length) {
+    if (!productos.length) {
       conteo.textContent = '';
       conteo.className = 'inv-conteo';
     } else if (!ultimo) {
@@ -7155,13 +7298,13 @@ function renderInventario() {
     }
   }
 
-  if (!inventario.length) {
-    lista.innerHTML = `<div class="cli-vacio">Aún no hay productos. Agrega lo que usas (shampoo, cera, microfibras...) con "+ Producto".</div>`;
+  if (!productos.length) {
+    lista.innerHTML = `<div class="cli-vacio">Aún no hay productos. Agrega lo que se gasta (shampoo, cera, microfibras...) con "+ Producto".</div>`;
     return;
   }
 
   // Primero lo que toca comprar, luego por nombre
-  const orden = inventario.slice().sort((a, b) => {
+  const orden = productos.slice().sort((a, b) => {
     const ba = productoBajo(a) ? 0 : 1, bb = productoBajo(b) ? 0 : 1;
     if (ba !== bb) return ba - bb;
     return (a.nombre || '').localeCompare(b.nombre || '');
@@ -7169,12 +7312,14 @@ function renderInventario() {
   lista.innerHTML = orden.map(p => {
     const bajo = productoBajo(p);
     const mov = textoMovimientoInv(p);
+    const precio = Number(p.precio) > 0 ? ` · ${fmtDinero(p.precio)} el ${singularUnidad(p.unidad || 'unidades')}` : '';
     return `
       <div class="cli-card ${bajo ? 'inv-card-bajo' : ''}">
         <div class="cli-card-top">
           <div>
             <div class="cli-nombre">${escHTML(p.nombre)}</div>
             <div class="inv-cantidad">Quedan <strong>${escHTML(textoCantidadInv(p))}</strong>${Number(p.minimo) > 0 ? ` · mínimo ${escHTML(fmtCantidadInv(p.minimo))}` : ''}</div>
+            ${precio ? `<div class="cli-sub">${escHTML(precio.slice(3))}</div>` : ''}
             ${mov ? `<div class="inv-mov">${escHTML(mov)}</div>` : ''}
           </div>
           ${bajo ? '<span class="cli-fecha-chip toca">Comprar</span>' : ''}
@@ -7188,7 +7333,7 @@ function renderInventario() {
   }).join('');
 }
 
-// Formulario de producto (nuevo o editar). Devuelve {nombre, cantidad, unidad, minimo} o null
+// Formulario de producto (nuevo o editar). Devuelve {nombre, cantidad, unidad, minimo, precio}, 'borrar', 'equipo' o null
 function formularioProductoInv(titulo, p, conBorrar) {
   return new Promise(resolve => {
     const unidad = (p && p.unidad) || 'galones';
@@ -7206,7 +7351,11 @@ function formularioProductoInv(titulo, p, conBorrar) {
       <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="invCantidad" value="${p ? escHTML(fmtCantidadInv(p.cantidad)) : ''}" placeholder="0">
       <div class="modal-field-label">Mínimo antes de recomprar</div>
       <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="invMinimo" value="${p && Number(p.minimo) > 0 ? escHTML(fmtCantidadInv(p.minimo)) : ''}" placeholder="Ej. 1">
-      ${conBorrar ? '<button class="modal-btn modal-btn-danger" id="invBorrar" style="width:100%; margin-top:12px;">Borrar producto</button>' : ''}
+      <div class="modal-field-label">Precio de compra por unidad ($)</div>
+      <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="invPrecio" value="${p && Number(p.precio) > 0 ? escHTML(fmtCantidadInv(p.precio)) : ''}" placeholder="Ej. 25 por galón">
+      ${conBorrar ? `
+        <button class="modal-btn modal-btn-cancel" id="invAEquipo" style="width:100%; margin-top:12px;">No se gasta: pasarlo a Equipo</button>
+        <button class="modal-btn modal-btn-danger" id="invBorrar" style="width:100%; margin-top:8px;">Borrar producto</button>` : ''}
       <div class="modal-actions">
         <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Cancelar</button>
         <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">Guardar</button>
@@ -7214,28 +7363,36 @@ function formularioProductoInv(titulo, p, conBorrar) {
     `);
     document.getElementById('invNombre').focus();
     document.getElementById('modalBtnCancelar').onclick = () => { cerrarModal(); resolve(null); };
-    if (conBorrar) document.getElementById('invBorrar').onclick = () => { cerrarModal(); resolve('borrar'); };
+    if (conBorrar) {
+      document.getElementById('invBorrar').onclick = () => { cerrarModal(); resolve('borrar'); };
+      document.getElementById('invAEquipo').onclick = () => { cerrarModal(); resolve('equipo'); };
+    }
     document.getElementById('modalBtnConfirmar').onclick = () => {
       const nombre = document.getElementById('invNombre').value.trim();
       const cantidad = numInv(document.getElementById('invCantidad').value || '0');
       const minimoTxt = document.getElementById('invMinimo').value;
       const minimo = minimoTxt === '' ? 0 : numInv(minimoTxt);
+      const precioTxt = document.getElementById('invPrecio').value;
+      const precio = precioTxt === '' ? 0 : numInv(precioTxt);
       if (!nombre) { mostrarToast('Escribe el nombre del producto', 'error'); return; }
       if (!(cantidad >= 0)) { mostrarToast('La cantidad tiene que ser 0 o más', 'error'); return; }
       if (!(minimo >= 0)) { mostrarToast('El mínimo tiene que ser 0 o más', 'error'); return; }
+      if (!(precio >= 0)) { mostrarToast('El precio tiene que ser 0 o más', 'error'); return; }
       cerrarModal();
-      resolve({ nombre, cantidad, unidad: document.getElementById('invUnidad').value, minimo });
+      resolve({ nombre, cantidad, unidad: document.getElementById('invUnidad').value, minimo, precio });
     };
   });
 }
 
+function nombreRepetidoInv(nombre, excepto) {
+  return inventario.find(p => p.id !== excepto && normalizarTexto(p.nombre || '') === normalizarTexto(nombre));
+}
+
 async function nuevoProductoInventario() {
   const f = await formularioProductoInv('Nuevo producto', null, false);
-  if (!f || f === 'borrar') return;
-  const repetido = inventario.find(p => normalizarTexto(p.nombre || '') === normalizarTexto(f.nombre));
-  if (repetido) { mostrarToast(`${f.nombre} ya está en la lista`, 'error'); return; }
-  const p = { id: '', nombre: f.nombre, cantidad: f.cantidad, unidad: f.unidad, minimo: f.minimo, creado: hoyISO(), movimientos: [] };
-  inventario.push(p);
+  if (!f || typeof f === 'string') return;
+  if (nombreRepetidoInv(f.nombre)) { mostrarToast(`${f.nombre} ya está en la lista`, 'error'); return; }
+  inventario.push({ id: '', tipo: 'producto', nombre: f.nombre, cantidad: f.cantidad, unidad: f.unidad, minimo: f.minimo, precio: f.precio, creado: hoyISO(), movimientos: [] });
   guardarInventario();
   renderInventario();
   mostrarToast(`${f.nombre} agregado`);
@@ -7244,6 +7401,7 @@ async function nuevoProductoInventario() {
 async function editarProductoInventario(id) {
   const p = getProductoInv(id);
   if (!p) return;
+  if (esEquipo(p)) { editarEquipoInventario(id); return; }
   const f = await formularioProductoInv('Editar producto', p, true);
   if (!f) return;
   if (f === 'borrar') {
@@ -7255,10 +7413,26 @@ async function editarProductoInventario(id) {
     mostrarToast('Producto borrado');
     return;
   }
+  if (f === 'equipo') {
+    p.tipo = 'equipo';
+    p.categoria = p.categoria || 'Maquinaria';
+    p.estado = p.estado || 'Bueno';
+    if (!(Number(p.cantidad) > 0)) p.cantidad = 1;
+    delete p.minimo;
+    delete p.usos;
+    guardarInventario();
+    vistaInventario = 'equipo';
+    renderInventario();
+    mostrarToast(`${p.nombre} pasó a Equipo`);
+    editarEquipoInventario(id);
+    return;
+  }
+  if (nombreRepetidoInv(f.nombre, id)) { mostrarToast(`${f.nombre} ya está en la lista`, 'error'); return; }
   const cambioCantidad = Number(f.cantidad) !== Number(p.cantidad);
   p.nombre = f.nombre;
   p.unidad = f.unidad;
   p.minimo = f.minimo;
+  p.precio = f.precio;
   if (cambioCantidad) {
     p.cantidad = f.cantidad;
     agregarMovimientoInv(p, 'conteo', f.cantidad, 'Corregido a mano');
@@ -7270,14 +7444,17 @@ async function editarProductoInventario(id) {
 
 async function entradaInventario(id) {
   const p = getProductoInv(id);
-  if (!p) return;
+  if (!p || esEquipo(p)) return;
   const f = await modalFormulario(`Entrada de ${escHTML(p.nombre)}`, [
     { id: 'cantidad', label: `Cuántos ${escHTML(p.unidad || 'unidades')} entraron`, tipo: 'number', placeholder: '0' },
+    { id: 'precio', label: `Precio por ${escHTML(singularUnidad(p.unidad || 'unidades'))} ($, opcional)`, tipo: 'number', valor: Number(p.precio) > 0 ? fmtCantidadInv(p.precio) : '', placeholder: '0.00' },
     { id: 'nota', label: 'Dónde se compró (opcional)', placeholder: 'Ej. Vidri, Mothers' }
   ], 'Sumar');
   if (!f) return;
   const cant = numInv(f.cantidad);
   if (!(cant > 0)) { mostrarToast('Escribe una cantidad mayor que 0', 'error'); return; }
+  const precio = f.precio === '' || f.precio == null ? NaN : numInv(f.precio);
+  if (precio > 0) p.precio = Math.round(precio * 100) / 100;
   p.cantidad = Math.round((Number(p.cantidad) + cant) * 100) / 100;
   agregarMovimientoInv(p, 'entrada', cant, (f.nota || '').trim());
   guardarInventario();
@@ -7287,7 +7464,7 @@ async function entradaInventario(id) {
 
 async function usoInventario(id) {
   const p = getProductoInv(id);
-  if (!p) return;
+  if (!p || esEquipo(p)) return;
   const f = await modalFormulario(`Usaste ${escHTML(p.nombre)}`, [
     { id: 'cantidad', label: `Cuántos ${escHTML(p.unidad || 'unidades')} se usaron`, tipo: 'number', placeholder: '0' }
   ], 'Restar');
@@ -7302,10 +7479,11 @@ async function usoInventario(id) {
   mostrarToast(productoBajo(p) ? `${p.nombre}: queda ${textoCantidadInv(p)}, toca comprar` : `${p.nombre}: quedan ${textoCantidadInv(p)}`, productoBajo(p) ? 'error' : null);
 }
 
-// Conteo rápido: corrige todas las cantidades a mano de una vez
+// Conteo rápido de productos: corrige todas las cantidades a mano de una vez
 function conteoInventario() {
-  if (!inventario.length) { mostrarToast('Primero agrega productos con "+ Producto"', 'error'); return; }
-  const orden = inventario.slice().sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+  const productos = productosInv();
+  if (!productos.length) { mostrarToast('Primero agrega productos con "+ Producto"', 'error'); return; }
+  const orden = productos.slice().sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
   _modalRender(`
     <div class="modal-title">Conteo de la semana</div>
     <div class="modal-msg">Escribe lo que hay ahora de cada producto.</div>
@@ -7349,10 +7527,11 @@ function conteoInventario() {
 // Al registrar un gasto: ¿parece una compra de producto? Devuelve el producto, true (compra
 // sin producto claro) o null
 function productoParaGasto(concepto) {
-  if (!inventario.length) return null;
+  const productos = productosInv();
+  if (!productos.length) return null;
   const c = normalizarTexto(concepto || '');
   if (!c) return null;
-  const producto = inventario.find(p => {
+  const producto = productos.find(p => {
     const n = normalizarTexto(p.nombre || '');
     return n && (c.includes(n) || n.split(' ').some(w => w.length > 3 && c.includes(w)));
   });
@@ -7361,8 +7540,9 @@ function productoParaGasto(concepto) {
 }
 
 function elegirProductoEntrada() {
-  if (!inventario.length) return;
-  const orden = inventario.slice().sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+  const productos = productosInv();
+  if (!productos.length) return;
+  const orden = productos.slice().sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
   _modalRender(`
     <div class="modal-title">¿Qué producto entró?</div>
     <div style="max-height:55vh; overflow-y:auto;">
@@ -7376,6 +7556,254 @@ function elegirProductoEntrada() {
   document.querySelectorAll('.inv-elegir').forEach(b => {
     b.onclick = () => { const id = b.getAttribute('data-id'); cerrarModal(); entradaInventario(id); };
   });
+}
+
+// ---------- EQUIPO ----------
+function renderEquipoInv() {
+  const total = document.getElementById('valorEquipoInventario');
+  const lista = document.getElementById('listaEquipoInventario');
+  if (!lista) return;
+  const equipos = equiposInv();
+  if (total) {
+    const sinPrecio = equipos.filter(p => !(Number(p.precio) > 0)).length;
+    total.innerHTML = `
+      <div class="inv-total-label">Tu equipo vale</div>
+      <div class="inv-total-valor">${fmtDinero(valorEquipoInv())}</div>
+      <div class="inv-total-sub">${equipos.length ? `${equipos.length} ${equipos.length === 1 ? 'cosa' : 'cosas'} registradas, a precio de compra` + (sinPrecio ? ` · falta el precio de ${sinPrecio}` : '') : 'Agrega lo que tiene el negocio: máquinas, piso, luces...'}</div>`;
+  }
+  if (!equipos.length) {
+    lista.innerHTML = `<div class="cli-vacio">Aún no hay equipo. Agrégalo con "+ Equipo".</div>`;
+    return;
+  }
+  lista.innerHTML = categoriasEquipoUsadas().map(cat => {
+    const items = equipos.filter(p => (p.categoria || 'Maquinaria') === cat).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+    if (!items.length) return '';
+    const sub = items.reduce((s, p) => s + (Number(p.precio) || 0) * (Number(p.cantidad) || 1), 0);
+    return `
+      <div class="inv-cat-header"><span>${escHTML(cat)}</span><span>${fmtDinero(sub)}</span></div>
+      ${items.map(p => {
+        const cant = Number(p.cantidad) || 1;
+        const detalle = [
+          cant > 1 ? `${fmtCantidadInv(cant)} unidades` : '',
+          p.fecha ? `Comprado ${fechaCompraInv(p.fecha)}` : '',
+          p.estado || ''
+        ].filter(Boolean).join(' · ');
+        const precio = Number(p.precio) > 0 ? fmtDinero(p.precio * cant) : 'Sin precio';
+        return `
+          <div class="cli-fila" onclick="editarEquipoInventario('${p.id}')">
+            <div>
+              <div class="cli-nombre">${escHTML(p.nombre)}</div>
+              ${detalle ? `<div class="cli-sub">${escHTML(detalle)}</div>` : ''}
+            </div>
+            <div class="inv-equipo-precio ${Number(p.precio) > 0 ? '' : 'sin'}">${escHTML(precio)}</div>
+          </div>`;
+      }).join('')}`;
+  }).join('');
+}
+
+function formularioEquipoInv(titulo, p, conBorrar) {
+  return new Promise(resolve => {
+    const categorias = categoriasEquipoUsadas();
+    const estado = (p && p.estado) || 'Bueno';
+    _modalRender(`
+      <div class="modal-title">${titulo}</div>
+      <div class="modal-field-label">Qué es</div>
+      <input type="text" class="modal-field-input" id="eqNombre" value="${escHTML(p ? p.nombre : '')}" placeholder="Ej. Hidrolavadora, pulidora, lámpara">
+      <div class="modal-field-label">Categoría</div>
+      <input type="text" class="modal-field-input" id="eqCategoria" list="eqCategoriasLista" value="${escHTML(p ? (p.categoria || 'Maquinaria') : 'Maquinaria')}" placeholder="Maquinaria, Piso, Luces..." autocomplete="off">
+      <datalist id="eqCategoriasLista">${categorias.map(c => `<option value="${escHTML(c)}"></option>`).join('')}</datalist>
+      <div class="modal-field-label">Cantidad</div>
+      <input type="number" inputmode="decimal" step="1" class="modal-field-input" id="eqCantidad" value="${p ? escHTML(fmtCantidadInv(Number(p.cantidad) || 1)) : '1'}">
+      <div class="modal-field-label">Precio de compra de cada uno ($)</div>
+      <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="eqPrecio" value="${p && Number(p.precio) > 0 ? escHTML(fmtCantidadInv(p.precio)) : ''}" placeholder="0.00">
+      <div class="modal-field-label">Fecha de compra</div>
+      <input type="date" class="modal-field-input" id="eqFecha" value="${escHTML(p && p.fecha ? p.fecha : '')}">
+      <div class="modal-field-label">Estado</div>
+      <select class="modal-field-input" id="eqEstado">
+        ${ESTADOS_EQUIPO.concat(ESTADOS_EQUIPO.includes(estado) ? [] : [estado]).map(e => `<option value="${escHTML(e)}" ${e === estado ? 'selected' : ''}>${escHTML(e)}</option>`).join('')}
+      </select>
+      ${conBorrar ? `
+        <button class="modal-btn modal-btn-cancel" id="eqAProducto" style="width:100%; margin-top:12px;">Se gasta: pasarlo a Productos</button>
+        <button class="modal-btn modal-btn-danger" id="eqBorrar" style="width:100%; margin-top:8px;">Borrar</button>` : ''}
+      <div class="modal-actions">
+        <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Cancelar</button>
+        <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">Guardar</button>
+      </div>
+    `);
+    document.getElementById('eqNombre').focus();
+    document.getElementById('modalBtnCancelar').onclick = () => { cerrarModal(); resolve(null); };
+    if (conBorrar) {
+      document.getElementById('eqBorrar').onclick = () => { cerrarModal(); resolve('borrar'); };
+      document.getElementById('eqAProducto').onclick = () => { cerrarModal(); resolve('producto'); };
+    }
+    document.getElementById('modalBtnConfirmar').onclick = () => {
+      const nombre = document.getElementById('eqNombre').value.trim();
+      const categoria = document.getElementById('eqCategoria').value.trim() || 'Maquinaria';
+      const cantidad = numInv(document.getElementById('eqCantidad').value || '1');
+      const precioTxt = document.getElementById('eqPrecio').value;
+      const precio = precioTxt === '' ? 0 : numInv(precioTxt);
+      if (!nombre) { mostrarToast('Escribe qué es', 'error'); return; }
+      if (!(cantidad > 0)) { mostrarToast('La cantidad tiene que ser 1 o más', 'error'); return; }
+      if (!(precio >= 0)) { mostrarToast('El precio tiene que ser 0 o más', 'error'); return; }
+      // Categoría nueva: con mayúscula inicial, y si ya existe con otra forma de escribir se usa la existente
+      const existente = categorias.find(c => normalizarTexto(c) === normalizarTexto(categoria));
+      cerrarModal();
+      resolve({
+        nombre,
+        categoria: existente || (categoria.charAt(0).toUpperCase() + categoria.slice(1)),
+        cantidad,
+        precio,
+        fecha: document.getElementById('eqFecha').value || '',
+        estado: document.getElementById('eqEstado').value
+      });
+    };
+  });
+}
+
+async function nuevoEquipoInventario() {
+  const f = await formularioEquipoInv('Nuevo equipo', null, false);
+  if (!f || typeof f === 'string') return;
+  if (nombreRepetidoInv(f.nombre)) { mostrarToast(`${f.nombre} ya está en la lista`, 'error'); return; }
+  inventario.push(Object.assign({ id: '', tipo: 'equipo', creado: hoyISO() }, f));
+  guardarInventario();
+  renderInventario();
+  mostrarToast(`${f.nombre} agregado`);
+}
+
+async function editarEquipoInventario(id) {
+  const p = getProductoInv(id);
+  if (!p) return;
+  const f = await formularioEquipoInv('Editar equipo', p, true);
+  if (!f) return;
+  if (f === 'borrar') {
+    const ok = await modalConfirmar('Borrar', `¿Borrar ${escHTML(p.nombre)} del equipo?`, 'Borrar', true);
+    if (!ok) return;
+    inventario = inventario.filter(x => x.id !== id);
+    guardarInventario();
+    renderInventario();
+    mostrarToast('Borrado');
+    return;
+  }
+  if (f === 'producto') {
+    p.tipo = 'producto';
+    p.unidad = p.unidad || 'unidades';
+    guardarInventario();
+    vistaInventario = 'productos';
+    renderInventario();
+    mostrarToast(`${p.nombre} pasó a Productos`);
+    return;
+  }
+  if (nombreRepetidoInv(f.nombre, id)) { mostrarToast(`${f.nombre} ya está en la lista`, 'error'); return; }
+  Object.assign(p, f);
+  guardarInventario();
+  renderInventario();
+  mostrarToast('Guardado');
+}
+
+// ---------- COSTOS POR SERVICIO ----------
+// Lo que cuesta en productos un servicio: suma de (cantidad que usa × precio por unidad)
+function costoServicioInv(idServicio) {
+  let costo = 0, usados = 0;
+  const sinPrecio = [];
+  productosInv().forEach(p => {
+    const uso = p.usos && Number(p.usos[idServicio]);
+    if (!(uso > 0)) return;
+    usados++;
+    if (Number(p.precio) > 0) costo += uso * Number(p.precio);
+    else sinPrecio.push(p.nombre);
+  });
+  return { costo: Math.round(costo * 100) / 100, usados, sinPrecio };
+}
+
+function renderCostosInv() {
+  const lista = document.getElementById('listaCostosInventario');
+  if (!lista) return;
+  const servicios = (typeof catalogoServicios !== 'undefined' && Array.isArray(catalogoServicios)) ? catalogoServicios : [];
+  if (!productosInv().length) {
+    lista.innerHTML = `<div class="cli-vacio">Primero agrega tus productos con su precio en Productos. Luego aquí dices cuánto usa cada servicio.</div>`;
+    return;
+  }
+  if (!servicios.length) {
+    lista.innerHTML = `<div class="cli-vacio">No hay servicios en el catálogo de Ventas.</div>`;
+    return;
+  }
+  const grupos = {};
+  const ordenGrupos = [];
+  servicios.forEach(s => {
+    const cat = s.categoria || 'Otros';
+    if (!grupos[cat]) { grupos[cat] = []; ordenGrupos.push(cat); }
+    grupos[cat].push(s);
+  });
+  lista.innerHTML = ordenGrupos.map(cat => `
+    <div class="inv-cat-header"><span>${escHTML(cat)}</span></div>
+    ${grupos[cat].map(s => {
+      const c = costoServicioInv(s.id);
+      const precio = Number(s.precio) || 0;
+      let linea;
+      if (!c.usados) {
+        linea = '<div class="cli-sub">Toca para decir qué productos usa</div>';
+      } else {
+        const queda = precio - c.costo;
+        const pct = precio > 0 ? Math.round(queda / precio * 100) : 0;
+        linea = `<div class="cli-sub">Productos ${fmtDinero(c.costo)} · te quedan <strong class="${queda >= 0 ? 'inv-margen-ok' : 'inv-margen-mal'}">${fmtDinero(queda)}</strong>${precio > 0 ? ` (${pct}%)` : ''} antes de nómina</div>`
+          + (c.sinPrecio.length ? `<div class="inv-mov">Falta el precio de: ${escHTML(c.sinPrecio.join(', '))}</div>` : '');
+      }
+      return `
+        <div class="cli-fila" onclick="editarUsosServicio('${escHTML(s.id)}')">
+          <div>
+            <div class="cli-nombre" style="font-size:14px;">${escHTML(s.nombre)}</div>
+            ${linea}
+          </div>
+          <div class="inv-equipo-precio">${fmtDinero(precio)}</div>
+        </div>`;
+    }).join('')}
+  `).join('');
+}
+
+function editarUsosServicio(idServicio) {
+  const s = (catalogoServicios || []).find(x => x.id === idServicio);
+  const productos = productosInv().slice().sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+  if (!s || !productos.length) return;
+  _modalRender(`
+    <div class="modal-title">${escHTML(s.nombre)}</div>
+    <div class="modal-msg">¿Cuánto de cada producto usa este servicio? Deja en blanco lo que no usa. Puedes poner fracciones, como 1/3.</div>
+    <div style="max-height:55vh; overflow-y:auto;">
+      ${productos.map(p => {
+        const uso = p.usos && Number(p.usos[idServicio]) > 0 ? String(Math.round(Number(p.usos[idServicio]) * 10000) / 10000) : '';
+        return `
+        <div class="inv-conteo-fila">
+          <div class="inv-conteo-nombre">${escHTML(p.nombre)}<small>${escHTML(p.unidad || 'unidades')}${Number(p.precio) > 0 ? ` · ${escHTML(fmtDinero(p.precio))} c/u` : ' · sin precio'}</small></div>
+          <input type="text" inputmode="decimal" class="modal-field-input" id="invUso_${p.id}" value="${escHTML(uso)}" placeholder="0">
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Cancelar</button>
+      <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">Guardar</button>
+    </div>
+  `);
+  document.getElementById('modalBtnCancelar').onclick = cerrarModal;
+  document.getElementById('modalBtnConfirmar').onclick = () => {
+    const nuevos = {};
+    for (const p of productos) {
+      const txt = document.getElementById(`invUso_${p.id}`).value.trim();
+      if (txt === '') { nuevos[p.id] = 0; continue; }
+      const v = numInv(txt);
+      if (!(v >= 0)) { mostrarToast(`Revisa lo que usa de ${p.nombre}`, 'error'); return; }
+      nuevos[p.id] = Math.round(v * 10000) / 10000;
+    }
+    productos.forEach(p => {
+      if (!p.usos || typeof p.usos !== 'object') p.usos = {};
+      if (nuevos[p.id] > 0) p.usos[idServicio] = nuevos[p.id];
+      else delete p.usos[idServicio];
+      if (!Object.keys(p.usos).length) delete p.usos;
+    });
+    cerrarModal();
+    guardarInventario();
+    renderInventario();
+    const c = costoServicioInv(idServicio);
+    mostrarToast(c.usados ? `${s.nombre}: ${fmtDinero(c.costo)} en productos` : 'Guardado');
+  };
 }
 
 // ===================================================================================
