@@ -113,6 +113,7 @@ body {
   color: #777;
   margin-bottom: 14px;
   line-height: 1.45;
+  white-space: pre-line;
 }
 
 .modal-field-label {
@@ -191,6 +192,130 @@ body {
 }
 
 .toast.error { border-left-color: #f44336; }
+
+.toast.con-accion {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  animation: toastIn 0.25s ease-out, toastOut 0.25s ease-in 4.75s forwards;
+}
+
+.toast-accion {
+  background: none;
+  border: none;
+  color: #ff8fa3;
+  font-weight: 800;
+  font-size: 13px;
+  font-family: inherit;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+/* Selector de día en Ventas */
+.dia-selector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 20px 8px;
+  background: white;
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+}
+.dia-nav {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 2px solid #eee;
+  background: white;
+  font-size: 22px;
+  font-weight: 700;
+  color: #B3253D;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-family: inherit;
+}
+.dia-nav:disabled { opacity: 0.3; cursor: default; }
+.dia-actual {
+  flex: 1;
+  text-align: center;
+  cursor: pointer;
+}
+.dia-actual-fecha {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0a0f18;
+}
+.dia-actual-aviso {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8BC34A;
+}
+.dia-actual-aviso.otro-dia { color: #e67e22; }
+.dia-chips {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px 10px;
+}
+.dia-chip {
+  border: 2px solid #eee;
+  background: white;
+  color: #555;
+  border-radius: 20px;
+  padding: 7px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+.dia-chip.activo {
+  background: #B3253D;
+  border-color: #B3253D;
+  color: white;
+}
+
+/* Modo editar catálogo */
+.modo-edicion-aviso {
+  margin: 0 20px 10px;
+  padding: 12px 14px;
+  background: #fff4e5;
+  border: 2px solid #e67e22;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #8a4b0f;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.modo-edicion-aviso button {
+  background: #e67e22;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.catalogo-editando .servicio-card { border-style: dashed; }
+
+.modal-textarea {
+  width: 100%;
+  min-height: 110px;
+  font-size: 12px;
+  font-family: monospace;
+  border: 2px solid #e0e0e0;
+  border-radius: 10px;
+  padding: 10px;
+  margin-bottom: 14px;
+  box-sizing: border-box;
+  resize: vertical;
+}
 
 @keyframes toastIn {
   from { transform: translateY(20px); opacity: 0; }
@@ -1620,22 +1745,37 @@ body {
       </div>
     </div>
     
-    <div style="padding: 0 20px 10px; text-align:center; font-size:13px; color:#666;">
-      Registrando para el día 
-      <input type="number" id="ventaDiaSelector" min="1" max="31" value="1"
-             style="width:50px; display:inline-block; padding:6px; border-radius:8px; border:2px solid #e0e0e0; text-align:center; font-weight:700; font-size:14px;"
-             onchange="cambiarDiaVenta()">
+    <div class="dia-selector">
+      <button class="dia-nav" id="diaVentaAnterior" onclick="moverDiaVenta(-1)" aria-label="Día anterior">‹</button>
+      <div class="dia-actual" onclick="elegirOtroDiaVenta()">
+        <div class="dia-actual-fecha" id="diaVentaFecha">-</div>
+        <div class="dia-actual-aviso" id="diaVentaAviso"></div>
+      </div>
+      <button class="dia-nav" id="diaVentaSiguiente" onclick="moverDiaVenta(1)" aria-label="Día siguiente">›</button>
     </div>
+    <div class="dia-chips" id="diaVentaChips"></div>
     <div id="estadoFirebase" style="text-align:center; font-size:11px; color:#999; padding:0 20px 10px;"></div>
 
-    <div class="section-header">Toca un servicio para agregarlo</div>
+    <div class="section-header" id="catalogoTitulo">Toca un servicio para agregarlo</div>
+    <div id="modoEdicionAviso" class="modo-edicion-aviso" style="display:none;">
+      <span>Modo editar: toca un servicio para cambiarlo. Las ventas están pausadas.</span>
+      <button onclick="toggleModoEditarCatalogo()">Listo</button>
+    </div>
     <div class="buscador-servicios">
       <input type="text" id="buscarServicio" placeholder="Buscar servicio..." oninput="filtrarServicios(this.value)">
     </div>
     <div id="catalogoServicios"></div>
-    <div style="padding: 0 20px 15px; display:flex; gap:8px;">
-      <button class="gastos-add-btn" style="flex:1;" onclick="agregarServicioCatalogo()">+ Agregar servicio al catálogo</button>
+    <div style="padding: 0 20px 15px; display:flex; gap:8px;" id="botonesVenta">
       <button class="gastos-add-btn" style="flex:1;" onclick="ventaPuntual()">+ Venta puntual</button>
+      <button class="gastos-add-btn" style="flex:1;" id="btnEditarCatalogo" onclick="toggleModoEditarCatalogo()">Editar catálogo</button>
+    </div>
+    <div style="padding: 0 20px 15px; display:none; gap:8px;" id="botonesEdicion">
+      <button class="gastos-add-btn" style="flex:1;" onclick="agregarServicioCatalogo()">+ Agregar servicio</button>
+      <button class="gastos-add-btn" style="flex:1;" onclick="agregarVehiculoCatalogo()">+ Agregar tipo de vehículo</button>
+    </div>
+    <div id="vehiculosEdicion" style="display:none; margin: 0 20px 20px;">
+      <div class="field-label">Tipos de vehículo (toca × para quitar)</div>
+      <div class="ventas-catalogo" id="catalogoVehiculosEdicion" style="padding:0; margin-top:10px;"></div>
     </div>
     
     <div id="panelVehiculo" style="display:none; margin: 0 20px 20px; padding: 16px; background: #fdeef0; border: 2px solid #B3253D; border-radius: 14px;">
@@ -2244,14 +2384,20 @@ function diasTrabajadosOperario(id) {
   return dias;
 }
 
-function agregarOperario() {
-  const nombre = prompt('Nombre del nuevo colaborador:');
-  if (!nombre || !nombre.trim()) return;
-  
-  const salarioStr = prompt(`Pago por día para ${nombre.trim()}:`, '30');
-  const salario = parseFloat(salarioStr);
+async function agregarOperario() {
+  const datosForm = await modalFormulario('Nuevo colaborador', [
+    { id: 'nombre', label: 'Nombre', placeholder: 'Ej. Carlos' },
+    { id: 'salario', label: 'Pago por día', tipo: 'number', valor: 30 }
+  ], 'Agregar');
+  if (!datosForm) return;
+  const nombre = datosForm.nombre;
+  if (!nombre || !nombre.trim()) {
+    mostrarToast('Escribe el nombre', 'error');
+    return;
+  }
+  const salario = parseFloat(datosForm.salario);
   if (isNaN(salario) || salario <= 0) {
-    alert('Ingresa un salario válido');
+    mostrarToast('Ingresa un salario válido', 'error');
     return;
   }
   
@@ -2261,16 +2407,16 @@ function agregarOperario() {
   renderNominaOperarios();
   generarDias(); // refresca los botones "Quién trabajó" en cada día
   actualizarTotales();
-  alert(`${nombre.trim()} agregado al equipo`);
+  mostrarToast(`${nombre.trim()} agregado al equipo`);
 }
 
-function eliminarOperario(id) {
+async function eliminarOperario(id) {
   const op = getOperario(id);
   if (!op) return;
   
-  if (!confirm(`¿Quitar a ${op.nombre} del equipo?\n\nSus días y pagos ya registrados este mes NO se borran, solo dejará de aparecer como opción en días nuevos.`)) {
-    return;
-  }
+  const ok = await modalConfirmar(`¿Quitar a ${escHTML(op.nombre)} del equipo?`,
+    'Sus días y pagos ya registrados este mes NO se borran, solo dejará de aparecer como opción en días nuevos.', 'Quitar', true);
+  if (!ok) return;
   
   op.activo = false;
   guardarSalarios();
@@ -2279,11 +2425,11 @@ function eliminarOperario(id) {
   actualizarTotales();
 }
 
-function editarSalario(id) {
+async function editarSalario(id) {
   const op = getOperario(id);
   if (!op) return;
   
-  const nuevoSalario = prompt(`Nuevo salario por día para ${op.nombre}:`, op.salario);
+  const nuevoSalario = await modalInput(`Salario de ${escHTML(op.nombre)}`, 'Pago por día', { tipo: 'number', valor: op.salario });
   
   if (nuevoSalario !== null && nuevoSalario !== '') {
     const valor = parseFloat(nuevoSalario);
@@ -2292,9 +2438,9 @@ function editarSalario(id) {
       guardarSalarios();
       renderNominaOperarios();
       actualizarTotales();
-      alert(`Salario de ${op.nombre} actualizado a $${valor}/día`);
+      mostrarToast(`Salario de ${op.nombre}: $${valor}/día`);
     } else {
-      alert('Ingresa un número válido');
+      mostrarToast('Ingresa un número válido', 'error');
     }
   }
 }
@@ -3174,13 +3320,14 @@ function autoGuardar() {
   }, 500); // Espera 500ms después del último cambio
 }
 
-function resetearMes() {
-  if (confirm('¿Resetear todo el mes?')) {
+async function resetearMes() {
+  const ok = await modalConfirmar('¿Resetear todo el mes?', `Se borran los datos de ${MESES[mesActual]} guardados en este equipo.`, 'Resetear', true);
+  if (ok) {
     inicializarMes();
     generarDias();
     generarResumenQuincenas();
     if (tabActual === 'ventas') renderTabVentas();
-    alert('Mes reseteado');
+    mostrarToast('Mes reseteado');
   }
 }
 
@@ -3247,21 +3394,14 @@ function exportarDatos() {
     document.execCommand('copy');
     document.body.removeChild(textarea);
     
-    // Mostrar el código en un alert para copiarlo
-    const mensaje = `Datos copiados al portapapeles!\n\n` +
-                   `${numMeses} mes(es) incluido(s):\n${resumenMeses}\n\n` +
-                   `También puedes copiar este código:\n\n` +
-                   `${base64Data.substring(0, 50)}...\n\n` +
-                   `El código completo está en tu portapapeles.\n` +
-                   `Guárdalo para importar en otra versión.`;
-    
-    alert(mensaje);
+    // Mostrar el código en una ventana de la app, con botón para copiarlo otra vez
+    modalTextoLargo('Datos exportados',
+      `Ya está copiado en tu portapapeles.\n${numMeses} mes(es) incluido(s): ${escHTML(resumenMeses)}\nGuárdalo para importar en otra versión.`,
+      { valor: base64Data, soloLectura: true });
   } catch (err) {
     // Si falla el copy, mostrar el código para copiar manualmente
-    const mensaje = `CÓDIGO DE EXPORTACIÓN\n\n` +
-                   `Copia todo este código:\n\n${base64Data}\n\n` +
-                   `Guárdalo para importar en otra versión.`;
-    prompt('Copia este código (Ctrl+C o mantén presionado):', base64Data);
+    modalTextoLargo('Código de exportación', 'Copia todo este código y guárdalo para importar en otra versión.',
+      { valor: base64Data, soloLectura: true });
   }
 }
 
@@ -3379,12 +3519,10 @@ function descargarReporteCSV() {
   mostrarToast(`Reporte listo: ${filas.length - 1} filas, ${mesesOrdenados.length} mes(es)`);
 }
 
-function importarDatos() {
-  const codigo = prompt(
-    'IMPORTAR DATOS\n\n' +
-    'Pega el código que exportaste:\n' +
-    '(El código largo que copiaste con Exportar)'
-  );
+async function importarDatos() {
+  const codigo = await modalTextoLargo('Importar datos',
+    'Pega el código largo que copiaste con Exportar.',
+    { placeholder: 'Pega aquí el código', textoConfirmar: 'Importar' });
   
   if (!codigo || codigo.trim() === '') {
     return; // Cancelado
@@ -3397,7 +3535,7 @@ function importarDatos() {
     
     // Validar versión
     if (!importData.version || !importData.datos) {
-      alert('Código inválido. Asegúrate de copiar el código completo.');
+      modalAviso('Código inválido', 'Asegúrate de copiar el código completo.');
       return;
     }
     
@@ -3405,12 +3543,10 @@ function importarDatos() {
     const fechaExport = new Date(importData.fecha).toLocaleDateString('es-ES');
     const mesNombre = MESES[importData.mes];
     
-    const confirmar = confirm(
-      `¿Importar datos?\n\n` +
+    const confirmar = await modalConfirmar('¿Importar datos?',
       `Mes: ${mesNombre} ${importData.year}\n` +
       `Exportado: ${fechaExport}\n` +
-      `Esto reemplazará los datos actuales del mes.`
-    );
+      `Esto reemplazará los datos actuales del mes.`, 'Importar', true);
     
     if (!confirmar) return;
     
@@ -3520,10 +3656,10 @@ function importarDatos() {
     if (tabActual === 'ventas') renderTabVentas();
     
     const numMesesImportados = importData.todosLosMeses ? Object.keys(importData.todosLosMeses).length : 1;
-    alert(`Datos importados correctamente!\n\n${numMesesImportados} mes(es) restaurado(s)\nViendo: ${MESES[mesActual]} ${yearActual}`);
+    modalAviso('Datos importados', `${numMesesImportados} mes(es) restaurado(s).\nViendo: ${MESES[mesActual]} ${yearActual}`);
     
   } catch (err) {
-    alert('Error al importar datos.\n\nVerifica que el código esté completo y sea correcto.');
+    modalAviso('Error al importar', 'Verifica que el código esté completo y sea correcto.');
     console.error('Error importando:', err);
   }
 }
@@ -4313,15 +4449,15 @@ function agregarAnticipo() {
   const fechaServicio = document.getElementById('anticipoFecha').value;
   
   if (!cliente) {
-    alert('Ingresa el nombre del cliente');
+    mostrarToast('Ingresa el nombre del cliente', 'error');
     return;
   }
   if (isNaN(montoTotal) || montoTotal <= 0) {
-    alert('Ingresa el monto total del servicio');
+    mostrarToast('Ingresa el monto total del servicio', 'error');
     return;
   }
   if (isNaN(montoAnticipo) || montoAnticipo <= 0) {
-    alert('Ingresa el monto del anticipo recibido');
+    mostrarToast('Ingresa el monto del anticipo recibido', 'error');
     return;
   }
   
@@ -4354,11 +4490,12 @@ function agregarAnticipo() {
   renderAnticipos();
 }
 
-function marcarCobrado(id) {
+async function marcarCobrado(id) {
   const a = anticipos.find(a => a.id === id);
   if (!a) return;
   
-  if (!confirm(`¿Marcar como cobrado el pendiente de ${a.cliente} ($${a.montoPendiente.toFixed(2)})?`)) return;
+  const ok = await modalConfirmar('¿Marcar como cobrado?', `El pendiente de ${escHTML(a.cliente)} ($${a.montoPendiente.toFixed(2)}).`, 'Cobrado');
+  if (!ok) return;
   
   a.estado = 'completado';
   a.montoPendiente = 0;
@@ -4366,11 +4503,12 @@ function marcarCobrado(id) {
   renderAnticipos();
 }
 
-function eliminarAnticipo(id) {
+async function eliminarAnticipo(id) {
   const a = anticipos.find(a => a.id === id);
   if (!a) return;
   
-  if (!confirm(`¿Eliminar el registro de ${a.cliente}?`)) return;
+  const ok = await modalConfirmar('¿Eliminar registro?', `Se eliminará el anticipo de ${escHTML(a.cliente)}.`, 'Eliminar', true);
+  if (!ok) return;
   
   anticipos = anticipos.filter(a => a.id !== id);
   guardarAnticipos();
@@ -4666,6 +4804,60 @@ function modalFormulario(titulo, campos, textoConfirmar) {
   });
 }
 
+// Escapa texto para meterlo en HTML de los modales
+function escHTML(t) {
+  return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Aviso simple con un solo botón (reemplaza alert())
+function modalAviso(titulo, mensaje, textoBoton) {
+  return new Promise(resolve => {
+    _modalRender(`
+      <div class="modal-title">${titulo}</div>
+      ${mensaje ? `<div class="modal-msg">${mensaje}</div>` : ''}
+      <div class="modal-actions">
+        <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">${textoBoton || 'Entendido'}</button>
+      </div>
+    `);
+    document.getElementById('modalBtnConfirmar').onclick = () => { cerrarModal(); resolve(); };
+  });
+}
+
+// Texto largo (exportar / importar). soloLectura: muestra el texto con botón Copiar
+function modalTextoLargo(titulo, mensaje, opciones) {
+  opciones = opciones || {};
+  return new Promise(resolve => {
+    _modalRender(`
+      <div class="modal-title">${titulo}</div>
+      ${mensaje ? `<div class="modal-msg">${mensaje}</div>` : ''}
+      <textarea class="modal-textarea" id="modalTextoCampo" ${opciones.soloLectura ? 'readonly' : ''} placeholder="${opciones.placeholder || ''}"></textarea>
+      <div class="modal-actions">
+        <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">${opciones.soloLectura ? 'Cerrar' : 'Cancelar'}</button>
+        <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">${opciones.textoConfirmar || (opciones.soloLectura ? 'Copiar' : 'Continuar')}</button>
+      </div>
+    `);
+    const campo = document.getElementById('modalTextoCampo');
+    campo.value = opciones.valor || '';
+    if (!opciones.soloLectura) campo.focus();
+    document.getElementById('modalBtnCancelar').onclick = () => { cerrarModal(); resolve(null); };
+    document.getElementById('modalBtnConfirmar').onclick = () => {
+      if (opciones.soloLectura) {
+        campo.select();
+        const listo = () => mostrarToast('Código copiado');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(campo.value).then(listo).catch(() => { try { document.execCommand('copy'); listo(); } catch (e) {} });
+        } else {
+          try { document.execCommand('copy'); listo(); } catch (e) {}
+        }
+        return; // se queda abierto por si quieren copiar de nuevo
+      }
+      const valor = campo.value;
+      cerrarModal();
+      resolve(valor);
+    };
+  });
+}
+
 (function _initModalClickOutside() {
   const overlay = document.getElementById('modalOverlay');
   if (!overlay) return;
@@ -4676,14 +4868,27 @@ function modalFormulario(titulo, campos, textoConfirmar) {
   });
 })();
 
-function mostrarToast(mensaje, tipo) {
+// accion opcional: { texto: 'Deshacer', fn: () => {...} } — el aviso dura 5 segundos y trae un botón
+function mostrarToast(mensaje, tipo, accion) {
   const cont = document.getElementById('toastContainer');
   if (!cont) return;
   const el = document.createElement('div');
-  el.className = 'toast' + (tipo === 'error' ? ' error' : '');
-  el.textContent = mensaje;
+  el.className = 'toast' + (tipo === 'error' ? ' error' : '') + (accion ? ' con-accion' : '');
+  const texto = document.createElement('span');
+  texto.textContent = mensaje;
+  el.appendChild(texto);
+  if (accion) {
+    const btn = document.createElement('button');
+    btn.className = 'toast-accion';
+    btn.textContent = accion.texto;
+    btn.onclick = () => {
+      if (el.remove) el.remove();
+      accion.fn();
+    };
+    el.appendChild(btn);
+  }
   cont.appendChild(el);
-  setTimeout(() => { if (el.remove) el.remove(); }, 2200);
+  setTimeout(() => { if (el.remove) el.remove(); }, accion ? 5000 : 2200);
 }
 
 function guardarCatalogoServicios() {
@@ -4708,17 +4913,62 @@ function diaVentaActual() {
   return 1;
 }
 
-function cambiarDiaVenta() {
-  const val = parseInt(document.getElementById('ventaDiaSelector').value);
+function irADiaVenta(dia) {
   const diasEnMes = new Date(yearActual, mesActual + 1, 0).getDate();
-  if (isNaN(val) || val < 1 || val > diasEnMes) {
-    alert('Día inválido');
-    document.getElementById('ventaDiaSelector').value = ventaDiaSeleccionado;
-    return;
-  }
-  ventaDiaSeleccionado = val;
+  if (isNaN(dia) || dia < 1 || dia > diasEnMes) return;
+  ventaDiaSeleccionado = dia;
   cancelarVenta();
   renderTabVentas();
+}
+
+function moverDiaVenta(delta) {
+  irADiaVenta((ventaDiaSeleccionado || diaVentaActual()) + delta);
+}
+
+async function elegirOtroDiaVenta() {
+  const diasEnMes = new Date(yearActual, mesActual + 1, 0).getDate();
+  const valor = await modalInput('¿Qué día?', `Escribe un día de ${MESES[mesActual]} (1 a ${diasEnMes}).`, {
+    tipo: 'number', valor: ventaDiaSeleccionado, textoConfirmar: 'Ir'
+  });
+  if (valor === null) return;
+  const dia = parseInt(valor);
+  if (isNaN(dia) || dia < 1 || dia > diasEnMes) {
+    mostrarToast('Día inválido', 'error');
+    return;
+  }
+  irADiaVenta(dia);
+}
+
+// Dibuja el selector: fecha grande, aviso si no es hoy, y botones rápidos Ayer / Hoy
+function renderSelectorDiaVenta() {
+  const dia = ventaDiaSeleccionado;
+  const diasEnMes = new Date(yearActual, mesActual + 1, 0).getDate();
+  const fecha = new Date(yearActual, mesActual, dia);
+  const hoy = new Date();
+  const esMesDeHoy = mesActual === hoy.getMonth() && yearActual === hoy.getFullYear();
+  const diaHoy = hoy.getDate();
+
+  document.getElementById('diaVentaFecha').textContent = `${DIAS_SEMANA[fecha.getDay()]} ${dia} de ${MESES[mesActual]}`;
+  const aviso = document.getElementById('diaVentaAviso');
+  if (esMesDeHoy && dia === diaHoy) {
+    aviso.textContent = 'Hoy';
+    aviso.className = 'dia-actual-aviso';
+  } else if (esMesDeHoy && dia === diaHoy - 1) {
+    aviso.textContent = 'Ayer · no es hoy';
+    aviso.className = 'dia-actual-aviso otro-dia';
+  } else {
+    aviso.textContent = 'No es hoy · toca para elegir otro día';
+    aviso.className = 'dia-actual-aviso otro-dia';
+  }
+  document.getElementById('diaVentaAnterior').disabled = dia <= 1;
+  document.getElementById('diaVentaSiguiente').disabled = dia >= diasEnMes;
+
+  const chips = [];
+  if (esMesDeHoy && diaHoy > 1) chips.push({ texto: 'Ayer', dia: diaHoy - 1 });
+  if (esMesDeHoy) chips.push({ texto: 'Hoy', dia: diaHoy });
+  document.getElementById('diaVentaChips').innerHTML = chips.map(c => `
+    <button class="dia-chip ${c.dia === dia ? 'activo' : ''}" onclick="irADiaVenta(${c.dia})">${c.texto}</button>
+  `).join('') + `<button class="dia-chip" onclick="elegirOtroDiaVenta()">Otro día</button>`;
 }
 
 function renderTabVentas() {
@@ -4726,7 +4976,9 @@ function renderTabVentas() {
     ventaDiaSeleccionado = diaVentaActual();
   }
   const dia = ventaDiaSeleccionado;
-  document.getElementById('ventaDiaSelector').value = dia;
+  renderSelectorDiaVenta();
+  const btnEditar = document.getElementById('btnEditarCatalogo');
+  if (btnEditar && !ES_APP_JEFE) btnEditar.style.display = 'none';
   
   const fecha = new Date(yearActual, mesActual, dia);
   const nombreDia = DIAS_SEMANA[fecha.getDay()];
@@ -4772,14 +5024,38 @@ function actualizarVistaVentasHoy(dia) {
   renderPagos(); // y la nómina calculada de cada quincena depende de los días trabajados
 }
 
+// Modo editar catálogo: Editar / Quitar solo aparecen aquí, así no se tocan por error al vender
+let modoEditarCatalogo = false;
+
+function toggleModoEditarCatalogo() {
+  if (!ES_APP_JEFE) return;
+  modoEditarCatalogo = !modoEditarCatalogo;
+  cancelarVenta();
+  document.getElementById('modoEdicionAviso').style.display = modoEditarCatalogo ? 'flex' : 'none';
+  document.getElementById('botonesVenta').style.display = modoEditarCatalogo ? 'none' : 'flex';
+  document.getElementById('botonesEdicion').style.display = modoEditarCatalogo ? 'flex' : 'none';
+  document.getElementById('vehiculosEdicion').style.display = modoEditarCatalogo ? 'block' : 'none';
+  document.getElementById('catalogoTitulo').textContent = modoEditarCatalogo ? 'Editando el catálogo' : 'Toca un servicio para agregarlo';
+  renderCatalogoServicios();
+  renderCatalogoVehiculos();
+}
+
 function servicioCardHTML(s) {
   const col = colorParaCategoria(s.categoria || 'Otros');
+  if (modoEditarCatalogo) {
+    return `
+    <button class="servicio-card" style="border-left-color: ${col.border};" onclick="editarServicioCatalogo('${s.id}')">
+      <span class="servicio-card-nombre">${s.nombre}</span>
+      <span class="servicio-card-precio">$${s.precio}</span>
+      <span class="servicio-card-edit">Editar</span>
+      <span class="servicio-card-del" onclick="event.stopPropagation(); eliminarServicioCatalogo('${s.id}')">Quitar</span>
+    </button>
+  `;
+  }
   return `
     <button class="servicio-card" style="border-left-color: ${col.border};" onclick="seleccionarServicio('${s.id}')">
       <span class="servicio-card-nombre">${s.nombre}</span>
       <span class="servicio-card-precio">$${s.precio}</span>
-      ${ES_APP_JEFE ? `<span class="servicio-card-edit" onclick="event.stopPropagation(); editarServicioCatalogo('${s.id}')">Editar</span>` : ''}
-      ${ES_APP_JEFE ? `<span class="servicio-card-del" onclick="event.stopPropagation(); eliminarServicioCatalogo('${s.id}')">Quitar</span>` : ''}
     </button>
   `;
 }
@@ -4787,6 +5063,7 @@ function servicioCardHTML(s) {
 function renderCatalogoServicios() {
   const cont = document.getElementById('catalogoServicios');
   if (!cont) return;
+  cont.classList.toggle('catalogo-editando', modoEditarCatalogo);
 
   let lista = catalogoServicios;
   if (filtroServicios) {
@@ -4835,10 +5112,19 @@ function renderCatalogoVehiculos() {
   if (!cont) return;
   cont.innerHTML = catalogoVehiculos.map(v => `
     <button class="vehiculo-card" onclick="confirmarVenta('${v.id}')">
-      ${ES_APP_JEFE ? `<span class="vehiculo-card-del" onclick="event.stopPropagation(); eliminarVehiculoCatalogo('${v.id}')">×</span>` : ''}
       <span class="vehiculo-card-nombre">${v.nombre}</span>
     </button>
   `).join('');
+  // En modo editar, la lista de tipos con su × para quitarlos
+  const contEdicion = document.getElementById('catalogoVehiculosEdicion');
+  if (contEdicion) {
+    contEdicion.innerHTML = catalogoVehiculos.map(v => `
+      <button class="vehiculo-card" onclick="eliminarVehiculoCatalogo('${v.id}')">
+        <span class="vehiculo-card-del" style="color:#c0392b;">×</span>
+        <span class="vehiculo-card-nombre">${v.nombre}</span>
+      </button>
+    `).join('');
+  }
   actualizarResumenTiposVehiculo();
 }
 
@@ -4856,6 +5142,7 @@ function extraerVehiculoDelNombre(nombre) {
 }
 
 function seleccionarServicio(id) {
+  if (modoEditarCatalogo) return;
   const s = catalogoServicios.find(x => x.id === id);
   if (!s) return;
   ventaServicioPendiente = s;
@@ -4922,8 +5209,16 @@ async function confirmarVenta(vehiculoId, vehiculoNombreImplicito) {
   };
 
   if (firebaseDisponible) {
-    refItemsDia(dia).add({ ...nuevaVenta, creado: firebase.firestore.FieldValue.serverTimestamp() }).then(() => {
-      mostrarToast(`${servicioVendido.nombre} — $${servicioVendido.precio}`);
+    refItemsDia(dia).add({ ...nuevaVenta, creado: firebase.firestore.FieldValue.serverTimestamp() }).then(docRef => {
+      mostrarToast(`${servicioVendido.nombre} — $${servicioVendido.precio}`, null, {
+        texto: 'Deshacer',
+        fn: () => docRef.delete()
+          .then(() => mostrarToast('Venta deshecha'))
+          .catch(err => {
+            mostrarToast('No se pudo deshacer. Bórrala de la lista.', 'error');
+            console.error('Error deshaciendo venta:', err);
+          })
+      });
     }).catch(err => {
       mostrarToast('No se pudo guardar la venta. Revisa tu conexión.', 'error');
       console.error('Error guardando venta:', err);
@@ -4935,7 +5230,18 @@ async function confirmarVenta(vehiculoId, vehiculoNombreImplicito) {
     datos[dia].ventasDetalle.push(nuevaVenta);
     recalcularVentasDesdeDetalle(dia);
     if (dia === ventaDiaSeleccionado) actualizarVistaVentasHoy(dia);
-    mostrarToast(`${servicioVendido.nombre} — $${servicioVendido.precio}`);
+    mostrarToast(`${servicioVendido.nombre} — $${servicioVendido.precio}`, null, {
+      texto: 'Deshacer',
+      fn: () => {
+        const lista = (datos[dia] && datos[dia].ventasDetalle) || [];
+        const i = lista.indexOf(nuevaVenta);
+        if (i === -1) return;
+        lista.splice(i, 1);
+        recalcularVentasDesdeDetalle(dia);
+        if (dia === ventaDiaSeleccionado) actualizarVistaVentasHoy(dia);
+        mostrarToast('Venta deshecha');
+      }
+    });
   }
 
   if (datos[dia]) datos[dia].abierto = true;
