@@ -2210,6 +2210,7 @@ body.modo-tablet .solo-personal { display: none !important; }
 body.modo-tablet .bottom-nav { grid-template-columns: repeat(3, 1fr); }
 body.modo-tablet #tab-ajustes .settings-container > :not(#grupoCuentaNube) { display: none !important; }
 body.modo-tablet .cli-fila { cursor: default; }
+.btn-anular-tablet { background: white; color: #B3253D; border: 1.5px solid #B3253D; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -6114,6 +6115,7 @@ async function confirmarVenta(vehiculoId, vehiculoNombreImplicito) {
     notaVehiculo: notaVehiculo.trim(),
     hora: new Date().toTimeString().slice(0, 5)
   };
+  if (correoActual()) nuevaVenta.creadoPor = correoActual();
   if (servicioVendido.categoria) nuevaVenta.categoria = servicioVendido.categoria;
   if (cliente) {
     nuevaVenta.clienteId = cliente.id;
@@ -6265,6 +6267,7 @@ function renderListaVentasHoy() {
     return;
   }
   
+  programarFinAnularTablet(ventas);
   cont.innerHTML = ventas.map((v, idx) => `
     <div style="display:flex; justify-content:space-between; align-items:center; background:white; border-radius:10px; padding:12px 15px; margin-bottom:8px; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
       <span style="color:#333;">
@@ -6274,10 +6277,54 @@ function renderListaVentasHoy() {
       </span>
       <span style="display:flex; align-items:center; gap:10px;">
         <strong style="color:#0a0f18;">$${parseFloat(v.precio).toFixed(2)}</strong>
+        ${puedeAnularTablet(v) ? `<button class="btn-anular-tablet" onclick="anularVentaTablet(${idx})">Anular</button>` : ''}
         <button class="solo-personal" onclick="eliminarVenta(${idx})" style="background:#f44336; color:white; border:none; border-radius:6px; width:26px; height:26px; font-size:14px; cursor:pointer;">×</button>
       </span>
     </div>
   `).join('');
+}
+
+// ---------- ANULAR EN LA TABLET ----------
+// La tablet solo puede anular una venta que ella misma registró, en los primeros 10 minutos.
+// La regla de Firebase lo revisa con la hora del servidor, así que cambiar el reloj de la tablet no sirve.
+const MINUTOS_ANULAR_TABLET = 10;
+let timerAnularTablet = null;
+function msCreadoVenta(v) {
+  const c = v && v.creado;
+  if (c && typeof c.toMillis === 'function') return c.toMillis();
+  if (c && typeof c.seconds === 'number') return c.seconds * 1000;
+  return null;
+}
+function puedeAnularTablet(v) {
+  if (!esTablet() || !v || !v.firebaseId || v.creadoPor !== correoActual()) return false;
+  const ms = msCreadoVenta(v);
+  if (ms === null) return true; // recién tocada: todavía no llega la hora del servidor
+  return Date.now() - ms < MINUTOS_ANULAR_TABLET * 60 * 1000;
+}
+// Quita el botón Anular cuando se cumplen los 10 minutos
+function programarFinAnularTablet(ventas) {
+  clearTimeout(timerAnularTablet);
+  if (!esTablet()) return;
+  const restantes = (ventas || []).filter(puedeAnularTablet).map(v => {
+    const ms = msCreadoVenta(v);
+    return ms === null ? MINUTOS_ANULAR_TABLET * 60 * 1000 : ms + MINUTOS_ANULAR_TABLET * 60 * 1000 - Date.now();
+  });
+  if (!restantes.length) return;
+  timerAnularTablet = setTimeout(renderListaVentasHoy, Math.max(1000, Math.min(...restantes) + 500));
+}
+async function anularVentaTablet(idx) {
+  const dia = ventaDiaSeleccionado;
+  const item = (datos[dia] && datos[dia].ventasDetalle || [])[idx];
+  if (!puedeAnularTablet(item)) { mostrarToast('Ya pasaron los 10 minutos. Pídele a Juan que la borre.', 'error'); renderListaVentasHoy(); return; }
+  const ok = await modalConfirmar('¿Anular venta?', `Se quita "${escHTML(item.servicio)}" ($${parseFloat(item.precio).toFixed(2)}) del registro.`, 'Anular', true);
+  if (!ok) return;
+  refItemsDia(dia).doc(item.firebaseId).delete()
+    .then(() => mostrarToast('Venta anulada'))
+    .catch(err => {
+      console.error('Error anulando venta:', err);
+      mostrarToast(err && err.code === 'permission-denied' ? 'Ya pasaron los 10 minutos. Pídele a Juan que la borre.' : 'No se pudo anular. Revisa tu conexión.', 'error');
+      renderListaVentasHoy();
+    });
 }
 
 async function eliminarVenta(idx) {

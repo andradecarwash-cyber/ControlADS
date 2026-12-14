@@ -2,7 +2,8 @@
 // Solo entran cuentas de Google que estén en la colección andrade_equipo (un documento por correo).
 // El jefe (rol "jefe") es el único que puede dar o quitar acceso y marcar el paso de datos a la nube.
 // La tablet (rol "tablet") solo registra ventas y agrega productos o equipo nuevos al inventario:
-// no ve caja, días, clientes ni nómina, y no puede borrar ni cambiar nada que ya exista.
+// no ve caja, días, clientes ni nómina, y no puede borrar ni cambiar nada que ya exista,
+// salvo anular una venta suya en los primeros 10 minutos.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -48,8 +49,17 @@ service cloud.firestore {
       allow read: if miembro();
       allow write: if personal();
       match /items/{venta} {
-        allow read, create: if miembro();
+        allow read: if miembro();
+        allow create: if personal();
+        // La tablet firma cada venta con su correo y la hora del servidor
+        allow create: if tablet()
+          && request.resource.data.creadoPor == correo()
+          && request.resource.data.creado == request.time;
         allow update, delete: if personal();
+        // La tablet puede anular solo su propia venta, en los primeros 10 minutos (hora del servidor)
+        allow delete: if tablet()
+          && resource.data.creadoPor == correo()
+          && request.time < resource.data.creado + duration.value(10, 'm');
       }
     }
     match /andrade_meses/{mes} {
