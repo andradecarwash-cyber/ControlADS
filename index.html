@@ -957,6 +957,11 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  /* Se queda pegada debajo del encabezado mientras se baja por el catálogo */
+  position: sticky;
+  top: var(--alto-header, 160px);
+  z-index: 50;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 }
 .ventas-hoy-linea .vhl-total { color: #B3253D; }
 
@@ -5360,9 +5365,17 @@ function actualizarVistaVentasHoy(dia) {
 }
 
 // Línea "Hoy: $X · N ventas" junto al catálogo, para ver el total sin bajar hasta la lista
+// La línea del total se pega justo debajo del encabezado; su alto cambia según el teléfono
+function ajustarAltoHeader() {
+  const h = document.querySelector('.header');
+  if (h && h.offsetHeight) document.documentElement.style.setProperty('--alto-header', h.offsetHeight + 'px');
+}
+window.addEventListener('resize', ajustarAltoHeader);
+
 function actualizarLineaVentasHoy(dia, total, cantidad) {
   const elDia = document.getElementById('ventasHoyLineaDia');
   if (!elDia) return;
+  ajustarAltoHeader();
   const hoy = new Date();
   const esHoy = mesActual === hoy.getMonth() && yearActual === hoy.getFullYear() && dia === hoy.getDate();
   const fecha = new Date(yearActual, mesActual, dia);
