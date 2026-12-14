@@ -2235,7 +2235,7 @@ body {
 /* Acceso Tablet: solo Ventas e Inventario, sin borrar ni precios */
 body.modo-tablet .solo-personal { display: none !important; }
 body.modo-tablet .bottom-nav { grid-template-columns: repeat(3, 1fr); }
-body.modo-tablet #tab-ajustes .settings-container > :not(#grupoCuentaNube):not(#bloqueCerrarSesion) { display: none !important; }
+body.modo-tablet #tab-ajustes .settings-container > :not(#grupoCuentaNube):not(#bloqueCerrarSesion):not(#masPie) { display: none !important; }
 body.modo-tablet .cli-fila { cursor: default; }
 .btn-anular-tablet { background: white; color: #B3253D; border: 1.5px solid #B3253D; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
 </style>
@@ -2702,21 +2702,10 @@ body.modo-tablet .cli-fila { cursor: default; }
       </div>
     </details>
 
-    <details class="settings-group mas-seccion" data-seccion="info">
-      <summary class="mas-titulo">Información</summary>
-      <div class="settings-item">
-        <span class="settings-label">Versión</span>
-        <span class="settings-value">2.1</span>
-      </div>
-      <div class="settings-item">
-        <span class="settings-label">Andrade Detailing Studio</span>
-        <span class="settings-value">2026</span>
-      </div>
-    </details>
-
     <div id="bloqueCerrarSesion" style="display:none; margin-top: 10px;">
       <button class="btn" style="background:#eceef2; color:#333;" onclick="cerrarSesion()">Cerrar sesión</button>
     </div>
+    <div id="masPie" style="text-align:center; font-size:12px; color:#999; padding:14px 0 6px;">Detailing Finances · v2.2 · Andrade Detailing Studio <span id="masPieAnio">2026</span></div>
   </div>
 </div>
 
@@ -8604,6 +8593,8 @@ function actualizarDatosMas() {
 // Arranque de la app (después de iniciar sesión, o directo en modo local sin Firebase)
 function iniciarApp() {
   prepararSeccionesMas();
+  const pieAnio = document.getElementById('masPieAnio');
+  if (pieAnio) pieAnio.textContent = new Date().getFullYear();
   cargarSalarios();
   cargarMetas();
   cargarCatalogoVentas();
