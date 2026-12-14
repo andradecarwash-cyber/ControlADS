@@ -75,6 +75,25 @@ body {
 }
 
 /* Modal propio (reemplaza prompt/confirm nativos) */
+.pantalla-login {
+  position: fixed;
+  inset: 0;
+  background: #0a0f18;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 900;
+  padding: 24px;
+  box-sizing: border-box;
+}
+.login-caja { width: 100%; max-width: 340px; text-align: center; color: white; }
+.login-logo { width: 84px; height: 84px; border-radius: 20px; margin-bottom: 14px; }
+.login-titulo { font-size: 22px; font-weight: 800; }
+.login-sub { font-size: 13px; color: #9aa3b2; margin-bottom: 22px; }
+.login-texto { font-size: 14px; color: #d5d9e0; line-height: 1.45; margin-bottom: 14px; }
+.login-btn-google { background: white; color: #0a0f18; }
+.login-mensaje { font-size: 13px; color: #ff8a8a; min-height: 18px; }
+
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -1988,6 +2007,37 @@ body {
 <!-- TAB: AJUSTES -->
 <div id="tab-ajustes" class="tab-content">
   <div class="settings-container">
+    <div class="settings-group" id="grupoCuentaNube" style="display:none;">
+      <h3>Cuenta y nube</h3>
+      <div class="settings-item">
+        <span class="settings-label">Sesión</span>
+        <span class="settings-value" id="cuentaCorreo" style="font-size:12px;">-</span>
+      </div>
+      <div class="settings-item">
+        <span class="settings-label">Permiso</span>
+        <span class="settings-value" id="cuentaRol">-</span>
+      </div>
+      <div class="settings-item">
+        <span class="settings-label">Datos</span>
+        <span class="settings-value" id="cuentaEstadoNube">-</span>
+      </div>
+      <div id="bloqueMigracion" style="display:none;">
+        <div class="hint" style="margin: 10px 0 0;">
+          Los días, la caja, los pagos, los anticipos, las metas y la nómina todavía están solo en este teléfono. Al pasarlos, se guardan en la nube y René y Daniel ven lo mismo. La copia del teléfono no se borra.
+        </div>
+        <button class="btn btn-primary" onclick="pasarDatosANube()">Pasar mis datos a la nube</button>
+      </div>
+      <div id="avisoEsperaMigracion" class="hint" style="display:none; margin: 10px 0 0;">
+        Juan todavía no ha pasado los datos a la nube. Mientras tanto, lo que registres en este teléfono se guarda solo aquí.
+      </div>
+      <div id="bloqueEquipo" style="display:none;">
+        <div class="field-label" style="margin-top:14px;">Quién puede entrar</div>
+        <div id="listaEquipo"></div>
+        <button class="btn btn-secondary" onclick="agregarMiembroEquipo()">Dar acceso a alguien</button>
+      </div>
+      <button class="btn" style="background:#eceef2; color:#333;" onclick="cerrarSesion()">Cerrar sesión</button>
+    </div>
+
     <div class="section-header">NÓMINA</div>
     
     <div id="nominaOperarios"></div>
@@ -2105,7 +2155,7 @@ body {
       <h3>Información</h3>
       <div class="settings-item">
         <span class="settings-label">Versión</span>
-        <span class="settings-value">2.0</span>
+        <span class="settings-value">2.1</span>
       </div>
       <div class="settings-item">
         <span class="settings-label">Andrade Detailing Studio</span>
@@ -2139,6 +2189,24 @@ body {
   </button>
 </div>
 
+<div id="pantallaLogin" class="pantalla-login" style="display:none;">
+  <div class="login-caja">
+    <img src="icon-192.png" alt="" class="login-logo">
+    <div class="login-titulo">Detailing Finances</div>
+    <div class="login-sub">Andrade Detailing Studio</div>
+    <div id="loginCargando"><div class="login-texto" id="loginCargandoTexto">Cargando...</div></div>
+    <div id="loginEntrar" style="display:none;">
+      <div class="login-texto">Entra con tu cuenta de Google para ver y registrar los datos del negocio.</div>
+      <button class="btn login-btn-google" onclick="entrarConGoogle()">Entrar con Google</button>
+      <div class="login-mensaje" id="loginMensaje"></div>
+    </div>
+    <div id="loginSinAcceso" style="display:none;">
+      <div class="login-texto">La cuenta <strong id="loginCorreoSinAcceso"></strong> no tiene acceso. Pídele a Juan que la agregue en Ajustes.</div>
+      <button class="btn login-btn-google" onclick="auth && auth.signOut()">Usar otra cuenta</button>
+    </div>
+  </div>
+</div>
+
 <div id="toastContainer" class="toast-container"></div>
 <div id="modalOverlay" class="modal-overlay" style="display:none;">
   <div class="modal-box" id="modalBox"></div>
@@ -2147,6 +2215,7 @@ body {
 <!-- Firebase (sincronización en tiempo real con la pestaña Ventas del trabajador) -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 
 <script>
 const firebaseConfig = {
@@ -2347,6 +2416,7 @@ function cargarSalarios() {
 
 function guardarSalarios() {
   localStorage.setItem('andrade_operarios', JSON.stringify(operarios));
+  nubeGuardarDoc('operarios', operarios);
 }
 
 function renderNominaOperarios() {
@@ -2653,6 +2723,7 @@ function generarDias() {
 
 // Función para hacer scroll al día de hoy
 function scrollAlDiaDeHoy() {
+  const moverPantalla = !refrescoDesdeNube; // si el cambio vino de otro teléfono, no mover la pantalla
   setTimeout(() => {
     const hoy = new Date();
     const diaHoy = hoy.getDate();
@@ -2673,7 +2744,7 @@ function scrollAlDiaDeHoy() {
       // Esperar un momento más para que se expanda, luego hacer scroll
       setTimeout(() => {
         const diaHoyElement = document.getElementById(`dia_${diaHoy}`);
-        if (diaHoyElement) {
+        if (diaHoyElement && moverPantalla) {
           diaHoyElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       }, 200);
@@ -3346,7 +3417,9 @@ let autoGuardarTimeout;
 function autoGuardar() {
   clearTimeout(autoGuardarTimeout);
   autoGuardarTimeout = setTimeout(() => {
-    localStorage.setItem(`andrade_${yearActual}_${mesActual}`, JSON.stringify(datos));
+    const key = `andrade_${yearActual}_${mesActual}`;
+    localStorage.setItem(key, JSON.stringify(datos));
+    nubeGuardarMes(key, datos); // si ya se pasaron los datos a la nube, sube solo los días que cambiaron
     // Guardado silencioso - sin alerta
   }, 500); // Espera 500ms después del último cambio
 }
@@ -3585,6 +3658,7 @@ async function importarDatos() {
     if (importData.todosLosMeses) {
       Object.keys(importData.todosLosMeses).forEach(key => {
         localStorage.setItem(key, JSON.stringify(importData.todosLosMeses[key]));
+        nubeGuardarMes(key, importData.todosLosMeses[key]); // solo sube si ya se pasaron los datos a la nube
       });
       
       // Cargar el mes que está actualmente abierto en pantalla, si vino incluido;
@@ -3775,6 +3849,7 @@ async function sincronizarHistorialNube() {
       });
 
       localStorage.setItem(key, JSON.stringify(datosMes));
+      nubeGuardarMes(key, datosMes);
       mesesTocados.add(mes);
     });
 
@@ -3960,6 +4035,7 @@ function cargarMetas() {
 
 function guardarMetas() {
   localStorage.setItem('andrade_metas', JSON.stringify(metas));
+  nubeGuardarDoc('metas', metas);
 }
 
 function editarMeta(tipo) {
@@ -4068,7 +4144,9 @@ function cargarCaja() {
 }
 
 function guardarCaja() {
+  asegurarIds(caja, 'caja');
   localStorage.setItem('andrade_caja', JSON.stringify(caja));
+  nubeGuardarLista('caja', caja);
 }
 
 // Fecha local en formato YYYY-MM-DD (sin pasar por UTC, que de noche cambia el día)
@@ -4250,7 +4328,9 @@ function cargarPagos() {
 }
 
 function guardarPagos() {
+  asegurarIds(pagos, 'pago');
   localStorage.setItem('andrade_pagos', JSON.stringify(pagos));
+  nubeGuardarLista('pagos', pagos);
 }
 
 const sumaPagos = lista => lista.reduce((s, p) => s + (parseFloat(p.monto) || 0), 0);
@@ -4480,7 +4560,9 @@ function cargarAnticipos() {
 }
 
 function guardarAnticipos() {
+  asegurarIds(anticipos, 'ant');
   localStorage.setItem('andrade_anticipos', JSON.stringify(anticipos));
+  nubeGuardarLista('anticipos', anticipos);
 }
 
 function calcularPendienteForm() {
@@ -5055,6 +5137,7 @@ function suscribirVentasDia(dia) {
 
   listenerVentasActivo = refItemsDia(dia).orderBy('creado').onSnapshot(snapshot => {
     const items = snapshot.docs.map(doc => ({ firebaseId: doc.id, ...doc.data() }));
+    ultimoVentasDia = { key: `andrade_${yearActual}_${mesActual}`, dia, items };
     if (!datos[dia]) return;
     datos[dia].ventasDetalle = items;
     recalcularVentasDesdeDetalle(dia);
@@ -5513,7 +5596,552 @@ async function restablecerTiposVehiculo() {
   mostrarToast('Tipos de vehículo restablecidos');
 }
 
-window.onload = function() {
+// ===================================================================================
+// NUBE: inicio de sesión con Google y todos los datos en Firebase (no solo las ventas)
+// -----------------------------------------------------------------------------------
+// - Para entrar hay que iniciar sesión con una cuenta de Google que esté en el equipo
+//   (colección andrade_equipo, un documento por correo, con rol 'jefe' o 'equipo').
+// - Los meses (días), caja, pagos, anticipos, metas y nómina viven en Firestore:
+//     andrade_meses/{AAAA_M}    { dias: { "1": {...}, "2": {...} } }
+//     andrade_datos/caja|pagos|anticipos  { items: { id: {...} } }
+//     andrade_datos/metas|operarios       { valor: ... }
+// - El teléfono guarda una copia (localStorage) para funcionar sin internet.
+// - Mientras no se pasen los datos a la nube (andrade_config/migracion), la app sigue
+//   guardando todo solo en el teléfono, como antes. El jefe lo pasa con un botón en Ajustes.
+// - Antes de que la nube reemplace algo distinto en este teléfono, se guarda un respaldo
+//   en localStorage (andrade_respaldo_antes_nube). Nunca se borra la copia local.
+// ===================================================================================
+let auth = null;
+try {
+  if (firebaseDisponible && typeof firebase.auth === 'function') auth = firebase.auth();
+} catch (e) {
+  console.error('No se pudo iniciar el inicio de sesión de Firebase:', e);
+}
+let usuarioActual = null;
+let rolActual = null;            // 'jefe' | 'equipo'
+let appIniciada = false;
+let nubeActiva = false;          // true: ya se pasaron los datos y la nube manda
+let nubeListaParaEscribir = false; // true cuando ya se aplicó lo que hay en la nube (evita subir datos viejos)
+let migracionHecha = false;
+const nubeEstado = { meses: {}, listas: {}, docs: {} }; // último estado conocido en la nube (texto estable), para subir solo lo que cambió
+let nubeListeners = [];
+let ultimoVentasDia = null;      // { key, dia, items } del día escuchado en Ventas, para no pisarlo con la copia del mes
+const LISTAS_NUBE = ['caja', 'pagos', 'anticipos'];
+
+function refMesNube(key) { return db.collection('andrade_meses').doc(key.replace(/^andrade_/, '')); }
+function refDatoNube(nombre) { return db.collection('andrade_datos').doc(nombre); }
+function refEquipo(correo) { return db.collection('andrade_equipo').doc(String(correo).trim().toLowerCase()); }
+function refMigracion() { return db.collection('andrade_config').doc('migracion'); }
+function sello() { return firebase.firestore.FieldValue.serverTimestamp(); }
+function correoActual() { return usuarioActual ? (usuarioActual.email || '').toLowerCase() : ''; }
+
+// Texto estable (llaves ordenadas) para comparar sin que el orden de los campos cuente como cambio
+function jsonEstable(v) {
+  if (v === undefined) return 'null';
+  if (v === null || typeof v !== 'object') return JSON.stringify(v);
+  if (typeof v.toJSON === 'function' && !Array.isArray(v)) return jsonEstable(v.toJSON());
+  if (Array.isArray(v)) return '[' + v.map(jsonEstable).join(',') + ']';
+  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + jsonEstable(v[k])).join(',') + '}';
+}
+// Firestore no acepta undefined ni objetos raros: se manda una copia limpia en JSON
+function limpiarParaNube(v) { return JSON.parse(jsonEstable(v)); }
+
+function asegurarIds(lista, prefijo) {
+  (lista || []).forEach(it => {
+    if (it && (it.id === undefined || it.id === null || it.id === '')) {
+      it.id = prefijo + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    }
+  });
+}
+
+function listaDesdeMapa(items) {
+  const lista = Object.keys(items || {}).map(k => items[k]).filter(Boolean);
+  lista.sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+  return lista;
+}
+
+function errorNube(err) {
+  console.error('Error guardando en la nube:', err);
+  if (err && err.code === 'permission-denied') {
+    mostrarToast('La nube no dejó guardar. Revisa que tu cuenta tenga acceso.', 'error');
+  }
+}
+
+// Guarda un respaldo del dato local antes de que la nube lo reemplace (solo la primera vez por clave)
+function respaldarLocal(clave, valorTexto) {
+  if (valorTexto === null || valorTexto === undefined) return;
+  try {
+    const resp = JSON.parse(localStorage.getItem('andrade_respaldo_antes_nube') || '{}');
+    if (resp[clave] !== undefined) return;
+    resp[clave] = valorTexto;
+    resp._fecha = resp._fecha || new Date().toISOString();
+    localStorage.setItem('andrade_respaldo_antes_nube', JSON.stringify(resp));
+  } catch (e) {
+    console.warn('No se pudo guardar el respaldo local de', clave, e);
+  }
+}
+
+// ---------- SUBIR CAMBIOS ----------
+function nubePuedeEscribir() { return nubeActiva && nubeListaParaEscribir && db && usuarioActual; }
+
+// Sube solo los días que cambiaron de un mes (así dos personas pueden trabajar días distintos a la vez)
+function nubeGuardarMes(key, obj) {
+  if (!nubePuedeEscribir() || !obj) return;
+  const antes = nubeEstado.meses[key];
+  const cambios = {};
+  Object.keys(obj).forEach(dia => {
+    const txt = jsonEstable(obj[dia]);
+    if (!antes || antes[dia] !== txt) cambios[dia] = txt;
+  });
+  const dias = Object.keys(cambios);
+  if (!dias.length) return;
+  nubeEstado.meses[key] = Object.assign({}, antes || {}, cambios);
+  const ref = refMesNube(key);
+  const args = [];
+  dias.forEach(dia => args.push(new firebase.firestore.FieldPath('dias', String(dia)), JSON.parse(cambios[dia])));
+  args.push('actualizado', sello(), 'por', correoActual());
+  ref.update(...args).catch(err => {
+    if (err && err.code === 'not-found') {
+      return ref.set({ dias: limpiarParaNube(obj), actualizado: sello(), por: correoActual() }, { merge: true });
+    }
+    throw err;
+  }).catch(errorNube);
+}
+
+// Caja, pagos y anticipos: un registro por id, así agregar o borrar uno no pisa los demás
+function nubeGuardarLista(nombre, lista) {
+  if (!nubePuedeEscribir()) return;
+  const antes = nubeEstado.listas[nombre] || {};
+  const ahora = {};
+  (lista || []).forEach(it => { if (it && it.id !== undefined) ahora[String(it.id)] = jsonEstable(it); });
+  const args = [];
+  Object.keys(ahora).forEach(id => {
+    if (antes[id] !== ahora[id]) args.push(new firebase.firestore.FieldPath('items', id), JSON.parse(ahora[id]));
+  });
+  Object.keys(antes).forEach(id => {
+    if (!(id in ahora)) args.push(new firebase.firestore.FieldPath('items', id), firebase.firestore.FieldValue.delete());
+  });
+  if (!args.length) return;
+  nubeEstado.listas[nombre] = ahora;
+  args.push('actualizado', sello(), 'por', correoActual());
+  const ref = refDatoNube(nombre);
+  ref.update(...args).catch(err => {
+    if (err && err.code === 'not-found') {
+      const items = {};
+      Object.keys(ahora).forEach(id => { items[id] = JSON.parse(ahora[id]); });
+      return ref.set({ items, actualizado: sello(), por: correoActual() }, { merge: true });
+    }
+    throw err;
+  }).catch(errorNube);
+}
+
+// Metas y nómina: un documento completo
+function nubeGuardarDoc(nombre, valor) {
+  if (!nubePuedeEscribir()) return;
+  const txt = jsonEstable(valor);
+  if (nubeEstado.docs[nombre] === txt) return;
+  nubeEstado.docs[nombre] = txt;
+  refDatoNube(nombre).set({ valor: JSON.parse(txt), actualizado: sello(), por: correoActual() }).catch(errorNube);
+}
+
+// ---------- BAJAR CAMBIOS ----------
+let refrescoPendiente = null;
+let refrescoDesdeNube = false;
+function programarRefrescoPantalla() {
+  clearTimeout(refrescoPendiente);
+  refrescoPendiente = setTimeout(() => {
+    // No redibujar mientras alguien escribe en un campo: esperar a que salga del campo
+    const activo = document.activeElement;
+    if (activo && /^(INPUT|TEXTAREA|SELECT)$/.test(activo.tagName) && !activo.closest('#pantallaLogin')) {
+      activo.addEventListener('blur', programarRefrescoPantalla, { once: true });
+      return;
+    }
+    if (!appIniciada) return;
+    refrescoDesdeNube = true;
+    try {
+      generarDias();
+      generarResumenQuincenas();
+      actualizarTotales();
+      actualizarMetas();
+      renderNominaOperarios();
+      renderAnticipos();
+      renderCaja();
+      renderPagos();
+      if (tabActual === 'ventas' && ventaDiaSeleccionado) {
+        renderTeamGridVentas();
+        actualizarVistaVentasHoy(ventaDiaSeleccionado);
+      }
+      if (tabActual === 'resumen' && typeof generarGraficas === 'function') generarGraficas();
+    } catch (e) {
+      console.error('Error refrescando la pantalla con datos de la nube:', e);
+    } finally {
+      refrescoDesdeNube = false;
+    }
+  }, 250);
+}
+
+function aplicarMesDeNube(key, diasNube) {
+  const estado = nubeEstado.meses[key] || {};
+  const esMesAbierto = appIniciada && key === `andrade_${yearActual}_${mesActual}`;
+  let local = null;
+  if (esMesAbierto) {
+    local = datos;
+  } else {
+    try { local = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { local = null; }
+  }
+  const nuevoEstado = Object.assign({}, estado);
+  let cambio = false;
+  const respaldo = local ? JSON.stringify(local) : null;
+  if (!local) {
+    // Mes que este teléfono no tenía: se arma completo y se llena con lo que trae la nube
+    const m = key.match(/^andrade_(\d+)_(\d+)$/);
+    local = m ? crearMesVacio(parseInt(m[1]), parseInt(m[2])) : {};
+  }
+  Object.keys(diasNube || {}).forEach(dia => {
+    const txtNube = jsonEstable(diasNube[dia]);
+    nuevoEstado[dia] = txtNube;
+    if (jsonEstable(local[dia]) !== txtNube) {
+      if (!cambio) respaldarLocal(key, respaldo);
+      local[dia] = JSON.parse(txtNube);
+      cambio = true;
+    }
+  });
+  nubeEstado.meses[key] = nuevoEstado;
+  if (!cambio) return false;
+  // Las ventas del día que se está viendo vienen en vivo de su propia colección: esas mandan
+  if (esMesAbierto && ultimoVentasDia && ultimoVentasDia.key === key && local[ultimoVentasDia.dia]) {
+    local[ultimoVentasDia.dia].ventasDetalle = ultimoVentasDia.items;
+  }
+  localStorage.setItem(key, JSON.stringify(local));
+  if (esMesAbierto) datos = local;
+  return true;
+}
+
+function aplicarDatoDeNube(nombre, data) {
+  if (LISTAS_NUBE.includes(nombre)) {
+    const items = (data && data.items) || {};
+    const estado = {};
+    Object.keys(items).forEach(id => { estado[id] = jsonEstable(items[id]); });
+    nubeEstado.listas[nombre] = estado;
+    const lista = listaDesdeMapa(items);
+    const actual = nombre === 'caja' ? caja : nombre === 'pagos' ? pagos : anticipos;
+    if (jsonEstable(listaDesdeMapa(Object.fromEntries(actual.map(x => [String(x.id), x])))) === jsonEstable(lista)) return false;
+    respaldarLocal('andrade_' + nombre, localStorage.getItem('andrade_' + nombre));
+    if (nombre === 'caja') caja = lista;
+    if (nombre === 'pagos') pagos = lista;
+    if (nombre === 'anticipos') anticipos = lista;
+    localStorage.setItem('andrade_' + nombre, JSON.stringify(lista));
+    return true;
+  }
+  if (nombre === 'metas' || nombre === 'operarios') {
+    if (!data || data.valor === undefined) return false;
+    const txt = jsonEstable(data.valor);
+    nubeEstado.docs[nombre] = txt;
+    const actual = nombre === 'metas' ? metas : operarios;
+    if (jsonEstable(actual) === txt) return false;
+    respaldarLocal('andrade_' + nombre, localStorage.getItem('andrade_' + nombre));
+    if (nombre === 'metas') {
+      metas = JSON.parse(txt);
+      ['Mensual', 'Quincenal', 'Diaria'].forEach(t => {
+        const el = document.getElementById('meta' + t);
+        if (el) el.value = metas[t.toLowerCase()];
+      });
+    } else {
+      operarios = JSON.parse(txt);
+    }
+    localStorage.setItem('andrade_' + nombre, txt);
+    return true;
+  }
+  return false;
+}
+
+// Empieza a escuchar la nube. Resuelve cuando ya llegó lo que hay (o a los 8 segundos sin internet).
+function activarNube() {
+  if (nubeActiva || !db) return Promise.resolve();
+  nubeActiva = true;
+  nubeListaParaEscribir = false;
+  const yaSincronizo = localStorage.getItem('andrade_nube_sincronizado') === '1';
+  const listo = { meses: false, datos: false };
+  let resolver;
+  const promesa = new Promise(r => { resolver = r; });
+  const revisarListo = () => {
+    if (listo.meses && listo.datos && !nubeListaParaEscribir) {
+      nubeListaParaEscribir = true;
+      localStorage.setItem('andrade_nube_sincronizado', '1');
+      actualizarCuentaNube();
+      resolver();
+    }
+  };
+  // Primera vez en este teléfono: hay que esperar la respuesta del servidor, no la copia vacía del navegador
+  const sirve = snap => yaSincronizo || !snap.metadata.fromCache;
+
+  nubeListeners.push(db.collection('andrade_meses').onSnapshot({ includeMetadataChanges: true }, snap => {
+    let cambio = false;
+    snap.docChanges().forEach(ch => {
+      if (ch.type === 'removed') return;
+      const key = 'andrade_' + ch.doc.id;
+      if (aplicarMesDeNube(key, (ch.doc.data() || {}).dias)) cambio = true;
+    });
+    if (cambio) programarRefrescoPantalla();
+    if (!listo.meses && sirve(snap)) { listo.meses = true; revisarListo(); }
+  }, err => console.error('Error escuchando los meses en la nube:', err)));
+
+  nubeListeners.push(db.collection('andrade_datos').onSnapshot({ includeMetadataChanges: true }, snap => {
+    let cambio = false;
+    snap.docChanges().forEach(ch => {
+      if (ch.type === 'removed') return;
+      if (aplicarDatoDeNube(ch.doc.id, ch.doc.data())) cambio = true;
+    });
+    if (cambio) programarRefrescoPantalla();
+    if (!listo.datos && sirve(snap)) { listo.datos = true; revisarListo(); }
+  }, err => console.error('Error escuchando los datos en la nube:', err)));
+
+  setTimeout(() => {
+    if (!nubeListaParaEscribir && yaSincronizo) { nubeListaParaEscribir = true; actualizarCuentaNube(); resolver(); }
+    resolver(); // sin internet la primera vez: la app abre igual, pero no sube nada hasta que llegue la nube
+  }, 8000);
+  return promesa;
+}
+
+function detenerNube() {
+  nubeListeners.forEach(fn => { try { fn(); } catch (e) {} });
+  nubeListeners = [];
+  nubeActiva = false;
+  nubeListaParaEscribir = false;
+}
+
+// ---------- PASAR LOS DATOS DE ESTE TELÉFONO A LA NUBE (una sola vez, la hace el jefe) ----------
+function datosLocalesParaSubir() {
+  const meses = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && /^andrade_\d+_\d+$/.test(key)) {
+      try { meses[key] = JSON.parse(localStorage.getItem(key)); } catch (e) { /* mes dañado: se omite */ }
+    }
+  }
+  if (appIniciada) meses[`andrade_${yearActual}_${mesActual}`] = datos;
+  return meses;
+}
+
+async function pasarDatosANube() {
+  if (!db || !usuarioActual || rolActual !== 'jefe') return;
+  if (!navigator.onLine) { modalAviso('Sin internet', 'Conéctate a internet para pasar los datos a la nube.'); return; }
+  try {
+    const m = await refMigracion().get({ source: 'server' });
+    if (m.exists && m.data().hecha) { modalAviso('Ya están en la nube', 'Los datos ya se pasaron antes. Este teléfono ya trabaja con la nube.'); return; }
+  } catch (e) {
+    modalAviso('No se pudo revisar la nube', 'Revisa tu conexión e intenta de nuevo.');
+    return;
+  }
+  const meses = datosLocalesParaSubir();
+  asegurarIds(caja, 'caja'); asegurarIds(pagos, 'pago'); asegurarIds(anticipos, 'ant');
+  const nombresMeses = Object.keys(meses).map(k => { const x = k.match(/^andrade_(\d+)_(\d+)$/); return { a: +x[1], m: +x[2] }; })
+    .sort((p, q) => p.a - q.a || p.m - q.m).map(x => `${MESES_CORTOS[x.m]} ${x.a}`).join(', ');
+  const ok = await modalConfirmar('¿Pasar los datos a la nube?',
+    `Se suben los datos de este teléfono:\n` +
+    `- ${Object.keys(meses).length} mes(es): ${nombresMeses || 'ninguno'}\n` +
+    `- Caja: ${caja.length} registro(s)\n- Pagos: ${pagos.length}\n- Anticipos: ${anticipos.length}\n- Metas y nómina\n\n` +
+    `La copia de este teléfono no se borra. Después, René y Daniel verán lo mismo al entrar.`, 'Pasar a la nube');
+  if (!ok) return;
+  mostrarToast('Subiendo datos...');
+  try {
+    const lote = db.batch();
+    const quien = correoActual();
+    Object.keys(meses).forEach(key => {
+      lote.set(refMesNube(key), { dias: limpiarParaNube(meses[key]), actualizado: sello(), por: quien });
+    });
+    const aMapa = lista => { const o = {}; lista.forEach(it => { o[String(it.id)] = limpiarParaNube(it); }); return o; };
+    lote.set(refDatoNube('caja'), { items: aMapa(caja), actualizado: sello(), por: quien });
+    lote.set(refDatoNube('pagos'), { items: aMapa(pagos), actualizado: sello(), por: quien });
+    lote.set(refDatoNube('anticipos'), { items: aMapa(anticipos), actualizado: sello(), por: quien });
+    lote.set(refDatoNube('metas'), { valor: limpiarParaNube(metas), actualizado: sello(), por: quien });
+    lote.set(refDatoNube('operarios'), { valor: limpiarParaNube(operarios), actualizado: sello(), por: quien });
+    lote.set(refMigracion(), { hecha: true, fecha: sello(), por: quien, meses: Object.keys(meses).length });
+    await lote.commit();
+    localStorage.setItem('andrade_nube_sincronizado', '1');
+    modalAviso('Listo', 'Los datos ya están en la nube. Desde ahora todo lo que registres se guarda ahí.');
+  } catch (e) {
+    console.error('Error pasando datos a la nube:', e);
+    modalAviso('No se pudo subir', 'No se cambió nada en la nube. Revisa tu conexión e intenta de nuevo.\n(' + (e.code || e.message) + ')');
+  }
+}
+
+function escucharMigracion() {
+  nubeListeners.push(refMigracion().onSnapshot(doc => {
+    migracionHecha = !!(doc.exists && doc.data().hecha);
+    if (migracionHecha && !nubeActiva) activarNube();
+    actualizarCuentaNube();
+  }, err => console.error('Error leyendo el estado de la nube:', err)));
+}
+
+// ---------- EQUIPO (solo el jefe lo administra) ----------
+let listenerEquipo = null;
+let equipoLista = [];
+function escucharEquipo() {
+  if (rolActual !== 'jefe' || listenerEquipo) return;
+  listenerEquipo = db.collection('andrade_equipo').onSnapshot(snap => {
+    equipoLista = snap.docs.map(d => ({ correo: d.id, ...d.data() }));
+    renderEquipo();
+  }, err => console.error('Error leyendo el equipo:', err));
+}
+
+function renderEquipo() {
+  const cont = document.getElementById('listaEquipo');
+  if (!cont) return;
+  if (!equipoLista.length) { cont.innerHTML = '<div class="hint">Nadie todavía.</div>'; return; }
+  cont.innerHTML = equipoLista.map(m => `
+    <div class="settings-item">
+      <span class="settings-label">${escHTML(m.nombre || m.correo)}${m.nombre ? `<br><span style="font-size:11px;color:#888;">${escHTML(m.correo)}</span>` : ''}</span>
+      <span class="settings-value">${m.rol === 'jefe' ? 'Jefe' : 'Equipo'}${m.correo === correoActual() ? '' :
+        ` <button class="btn-quitar-equipo" style="margin-left:8px;border:none;background:none;color:#B3253D;font-weight:700;cursor:pointer;" onclick="quitarMiembroEquipo('${escHTML(m.correo)}')">Quitar</button>`}</span>
+    </div>`).join('');
+}
+
+async function agregarMiembroEquipo() {
+  if (rolActual !== 'jefe') return;
+  const f = await modalFormulario('Dar acceso', [
+    { id: 'nombre', label: 'Nombre', placeholder: 'Ej. René' },
+    { id: 'correo', label: 'Correo de Google', tipo: 'email', placeholder: 'nombre@gmail.com' }
+  ], 'Dar acceso');
+  if (!f) return;
+  const correo = (f.correo || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) { mostrarToast('Escribe un correo válido', 'error'); return; }
+  refEquipo(correo).set({ rol: 'equipo', nombre: (f.nombre || '').trim(), agregado: sello(), por: correoActual() }, { merge: true })
+    .then(() => mostrarToast('Acceso dado a ' + correo))
+    .catch(e => { console.error(e); mostrarToast('No se pudo guardar. Revisa tu conexión.', 'error'); });
+}
+
+async function quitarMiembroEquipo(correo) {
+  if (rolActual !== 'jefe' || correo === correoActual()) return;
+  const ok = await modalConfirmar('¿Quitar acceso?', `${escHTML(correo)} ya no podrá entrar a la app.`, 'Quitar', true);
+  if (!ok) return;
+  refEquipo(correo).delete().catch(e => { console.error(e); mostrarToast('No se pudo quitar. Revisa tu conexión.', 'error'); });
+}
+
+// ---------- PANTALLA DE INICIO DE SESIÓN ----------
+function mostrarPantallaLogin(modo, correo) {
+  const p = document.getElementById('pantallaLogin');
+  if (!p) return;
+  p.style.display = 'flex';
+  document.getElementById('loginCargando').style.display = modo === 'cargando' ? '' : 'none';
+  document.getElementById('loginEntrar').style.display = modo === 'entrar' ? '' : 'none';
+  document.getElementById('loginSinAcceso').style.display = modo === 'sinAcceso' ? '' : 'none';
+  if (modo === 'sinAcceso') document.getElementById('loginCorreoSinAcceso').textContent = correo || '';
+  if (modo === 'cargando') document.getElementById('loginCargandoTexto').textContent = correo || 'Cargando...';
+}
+function ocultarPantallaLogin() {
+  const p = document.getElementById('pantallaLogin');
+  if (p) p.style.display = 'none';
+}
+function mensajeLogin(txt) {
+  const el = document.getElementById('loginMensaje');
+  if (el) el.textContent = txt || '';
+}
+
+async function entrarConGoogle() {
+  if (!auth) return;
+  mensajeLogin('');
+  const proveedor = new firebase.auth.GoogleAuthProvider();
+  proveedor.setCustomParameters({ prompt: 'select_account' });
+  try {
+    await auth.signInWithPopup(proveedor);
+  } catch (e) {
+    const codigo = e && e.code;
+    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(codigo)) {
+      try { await auth.signInWithRedirect(proveedor); } catch (e2) { mensajeLogin('No se pudo abrir Google: ' + (e2.code || e2.message)); }
+      return;
+    }
+    if (codigo === 'auth/popup-closed-by-user') return;
+    if (codigo === 'auth/unauthorized-domain') { mensajeLogin('Este sitio todavía no está autorizado en Firebase (Authentication > Configuración > Dominios autorizados).'); return; }
+    if (codigo === 'auth/operation-not-allowed') { mensajeLogin('Falta activar "Google" en Firebase (Authentication > Método de acceso).'); return; }
+    if (codigo === 'auth/network-request-failed') { mensajeLogin('Sin internet. Conéctate para entrar la primera vez.'); return; }
+    mensajeLogin('No se pudo entrar: ' + (codigo || e.message));
+  }
+}
+
+function cerrarSesion() {
+  modalConfirmar('¿Cerrar sesión?', 'Para volver a entrar necesitas internet y tu cuenta de Google.', 'Cerrar sesión', true).then(ok => {
+    if (!ok || !auth) return;
+    auth.signOut().finally(() => location.reload());
+  });
+}
+
+function actualizarCuentaNube() {
+  const grupo = document.getElementById('grupoCuentaNube');
+  if (!grupo) return;
+  if (!usuarioActual) { grupo.style.display = 'none'; return; }
+  grupo.style.display = '';
+  document.getElementById('cuentaCorreo').textContent = usuarioActual.email || '-';
+  document.getElementById('cuentaRol').textContent = rolActual === 'jefe' ? 'Jefe' : 'Equipo';
+  let estado;
+  if (!migracionHecha) estado = 'Solo en este teléfono';
+  else if (!nubeListaParaEscribir) estado = 'Conectando con la nube...';
+  else estado = 'En la nube';
+  document.getElementById('cuentaEstadoNube').textContent = estado;
+  document.getElementById('bloqueMigracion').style.display = (rolActual === 'jefe' && !migracionHecha) ? '' : 'none';
+  document.getElementById('avisoEsperaMigracion').style.display = (rolActual !== 'jefe' && !migracionHecha) ? '' : 'none';
+  document.getElementById('bloqueEquipo').style.display = rolActual === 'jefe' ? '' : 'none';
+}
+
+// Revisa si la cuenta está en el equipo. Sin internet usa el último permiso guardado en este teléfono.
+async function rolDeUsuario(user) {
+  try {
+    const doc = await refEquipo(user.email).get();
+    const rol = doc.exists ? (doc.data().rol === 'jefe' ? 'jefe' : 'equipo') : null;
+    localStorage.setItem('andrade_sesion', JSON.stringify({ uid: user.uid, rol }));
+    return rol;
+  } catch (e) {
+    if (e && e.code === 'permission-denied') return null;
+    try {
+      const s = JSON.parse(localStorage.getItem('andrade_sesion') || 'null');
+      if (s && s.uid === user.uid) return s.rol;
+    } catch (e2) {}
+    return null;
+  }
+}
+
+async function estadoMigracionInicial() {
+  try {
+    const doc = await refMigracion().get();
+    return !!(doc.exists && doc.data().hecha);
+  } catch (e) {
+    return false;
+  }
+}
+
+// Punto de entrada: pide sesión si hay Firebase; si no carga (sin internet), sigue en modo local como antes
+function iniciarConSesion() {
+  if (!firebaseDisponible || !db || !auth) { iniciarApp(); return; }
+  mostrarPantallaLogin('cargando');
+  auth.getRedirectResult().catch(e => mensajeLogin('No se pudo entrar: ' + (e.code || e.message)));
+  auth.onAuthStateChanged(async user => {
+    if (!user) {
+      usuarioActual = null;
+      if (appIniciada) { location.reload(); return; }
+      mostrarPantallaLogin('entrar');
+      return;
+    }
+    usuarioActual = user;
+    mostrarPantallaLogin('cargando', 'Revisando tu cuenta...');
+    const rol = await rolDeUsuario(user);
+    if (!rol) { mostrarPantallaLogin('sinAcceso', user.email); return; }
+    rolActual = rol;
+    migracionHecha = await estadoMigracionInicial();
+    if (migracionHecha) {
+      mostrarPantallaLogin('cargando', 'Trayendo los datos de la nube...');
+      await activarNube();
+    }
+    ocultarPantallaLogin();
+    if (!appIniciada) { appIniciada = true; iniciarApp(); }
+    escucharMigracion();
+    escucharEquipo();
+    actualizarCuentaNube();
+  });
+}
+
+
+// Arranque de la app (después de iniciar sesión, o directo en modo local sin Firebase)
+function iniciarApp() {
   cargarSalarios();
   cargarMetas();
   cargarCatalogoVentas();
@@ -5553,7 +6181,9 @@ window.onload = function() {
       }
     }
   }, 300);
-};
+}
+
+window.onload = iniciarConSesion;
 </script>
 
 </body>

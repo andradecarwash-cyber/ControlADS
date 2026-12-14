@@ -1,0 +1,47 @@
+// Reglas de Firestore para Detailing Finances (proyecto andrade-detailing).
+// Solo entran cuentas de Google que estén en la colección andrade_equipo (un documento por correo).
+// El jefe (rol "jefe") es el único que puede dar o quitar acceso y marcar el paso de datos a la nube.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function conCorreo() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+    function correo() {
+      return request.auth.token.email.lower();
+    }
+    function miembro() {
+      return conCorreo() && exists(/databases/$(database)/documents/andrade_equipo/$(correo()));
+    }
+    function jefe() {
+      return conCorreo() && get(/databases/$(database)/documents/andrade_equipo/$(correo())).data.rol == 'jefe';
+    }
+
+    match /andrade_equipo/{persona} {
+      allow get: if conCorreo() && correo() == persona;
+      allow read: if miembro();
+      allow write: if jefe();
+    }
+    match /andrade_ventas/{fecha} {
+      allow read, write: if miembro();
+      match /items/{venta} {
+        allow read, write: if miembro();
+      }
+    }
+    match /andrade_meses/{mes} {
+      allow read, write: if miembro();
+    }
+    match /andrade_datos/{nombre} {
+      allow read, write: if miembro();
+    }
+    match /andrade_config/catalogos {
+      allow read, write: if miembro();
+    }
+    match /andrade_config/migracion {
+      allow read: if miembro();
+      allow write: if jefe();
+    }
+  }
+}
