@@ -2396,6 +2396,9 @@ body {
           <div class="goal-stats">
             <span>Promedio por día abierto: <span class="goal-stat-value" id="promedioDiario">$0</span></span>
           </div>
+          <div class="goal-stats">
+            <span>Mejor día del mes: <span class="goal-stat-value" id="mejorDiaMes">-</span></span>
+          </div>
         </div>
       </div>
     </div>
@@ -2535,22 +2538,6 @@ body {
       <button class="btn btn-secondary" onclick="restablecerTiposVehiculo()">Restablecer a Sedán / SUV-Pickup / Motocicleta</button>
     </div>
 
-    <div class="settings-group" style="margin-top: 30px;">
-      <h3>Información del Mes</h3>
-      <div class="settings-item">
-        <span class="settings-label">Días trabajados</span>
-        <span class="settings-value" id="diasTrabajadosSetting">0</span>
-      </div>
-      <div class="settings-item">
-        <span class="settings-label">Promedio diario</span>
-        <span class="settings-value" id="promedioDiarioSetting">$0</span>
-      </div>
-      <div class="settings-item">
-        <span class="settings-label">Mejor día</span>
-        <span class="settings-value" id="mejorDiaSetting">-</span>
-      </div>
-    </div>
-    
     <div class="settings-group">
       <h3>Transferir Datos</h3>
       <button class="btn btn-primary" onclick="descargarReporteCSV()">Descargar reporte (Excel)</button>
@@ -3692,13 +3679,16 @@ function actualizarTotales() {
   });
   document.getElementById('nominaTotalModal').textContent = `$${nominaTotal.toFixed(0)}`;
   
-  // Settings
-  document.getElementById('diasTrabajadosSetting').textContent = diasTrabajados;
-  const promDiario = diasTrabajados > 0 ? (ingresoTotal / diasTrabajados).toFixed(0) : 0;
-  document.getElementById('promedioDiarioSetting').textContent = `$${promDiario}`;
-  document.getElementById('mejorDiaSetting').textContent = mejorDia.ingreso > 0 
-    ? `${mejorDia.dia} Mar ($${mejorDia.ingreso.toFixed(0)})` 
-    : '-';
+  // Mejor día del mes (Resumen), con su día de la semana real
+  const mejorDiaEl = document.getElementById('mejorDiaMes');
+  if (mejorDiaEl) {
+    if (mejorDia.ingreso > 0) {
+      const diaSemana = DIAS_SEMANA[new Date(yearActual, mesActual, mejorDia.dia).getDay()];
+      mejorDiaEl.textContent = `${diaSemana} ${mejorDia.dia} de ${MESES[mesActual].toLowerCase()} · $${mejorDia.ingreso.toFixed(0)}`;
+    } else {
+      mejorDiaEl.textContent = '-';
+    }
+  }
   
   Object.keys(quincenas).forEach(q => {
     const el = document.getElementById(`total_quincena_${q}`);
