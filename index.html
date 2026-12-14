@@ -218,7 +218,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 20px 8px;
+  margin: 0 0 10px;
   background: white;
   border-radius: 14px;
   padding: 8px;
@@ -258,7 +258,7 @@ body {
   display: flex;
   justify-content: center;
   gap: 8px;
-  padding: 0 20px 10px;
+  padding: 0 0 18px;
 }
 .dia-chip {
   border: 2px solid #eee;
@@ -305,7 +305,7 @@ body {
 .catalogo-editando .servicio-card { border-style: dashed; }
 
 .quien-trabajo-ventas {
-  margin: 0 20px 14px;
+  margin: -10px 0 20px;
   background: white;
   border-radius: 14px;
   padding: 12px 14px;
@@ -900,7 +900,7 @@ body {
 }
 
 .buscador-servicios {
-  margin: 0 20px 12px;
+  margin: 12px 0 12px;
 }
 
 .buscador-servicios input {
@@ -1740,6 +1740,15 @@ body {
 <!-- TAB: VENTAS DEL DÍA -->
 <div id="tab-ventas" class="tab-content active">
   <div class="dashboard">
+    <div class="dia-selector">
+      <button class="dia-nav" id="diaVentaAnterior" onclick="moverDiaVenta(-1)" aria-label="Día anterior">‹</button>
+      <div class="dia-actual" onclick="elegirOtroDiaVenta()">
+        <div class="dia-actual-fecha" id="diaVentaFecha">-</div>
+        <div class="dia-actual-aviso" id="diaVentaAviso"></div>
+      </div>
+      <button class="dia-nav" id="diaVentaSiguiente" onclick="moverDiaVenta(1)" aria-label="Día siguiente">›</button>
+    </div>
+    <div class="dia-chips" id="diaVentaChips"></div>
     <div class="stats-grid" style="grid-template-columns: 1fr 1fr;">
       <div class="stat-card highlight">
         <div class="stat-label">Total del Día</div>
@@ -1752,16 +1761,7 @@ body {
         <div class="stat-sub">registrados</div>
       </div>
     </div>
-    
-    <div class="dia-selector">
-      <button class="dia-nav" id="diaVentaAnterior" onclick="moverDiaVenta(-1)" aria-label="Día anterior">‹</button>
-      <div class="dia-actual" onclick="elegirOtroDiaVenta()">
-        <div class="dia-actual-fecha" id="diaVentaFecha">-</div>
-        <div class="dia-actual-aviso" id="diaVentaAviso"></div>
-      </div>
-      <button class="dia-nav" id="diaVentaSiguiente" onclick="moverDiaVenta(1)" aria-label="Día siguiente">›</button>
-    </div>
-    <div class="dia-chips" id="diaVentaChips"></div>
+
     <div class="quien-trabajo-ventas">
       <div class="field-label">Quién trabajó este día</div>
       <div class="team-grid" id="teamGridVentas"></div>
@@ -4696,9 +4696,11 @@ function cargarCatalogoVentas() {
 function actualizarEstadoFirebase() {
   const el = document.getElementById('estadoFirebase');
   if (!el) return;
+  // Solo avisamos cuando algo no está bien; si está conectado no hace falta texto
   el.textContent = firebaseDisponible
-    ? 'Sincronizado con la pestaña Ventas'
+    ? ''
     : 'Modo local — no se pudo conectar con la nube';
+  el.style.display = firebaseDisponible ? 'none' : '';
 }
 
 function cargarPreferenciasCatalogoUI() {
