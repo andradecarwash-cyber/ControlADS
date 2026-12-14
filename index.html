@@ -1865,7 +1865,7 @@ body {
     
     <div class="chart-container" style="padding-bottom: 0;">
       <div class="chart-card">
-        <h3>Ventas por quincena (desde julio)</h3>
+        <h3>Ventas por mes (desde julio)</h3>
         <div id="chartQuincenas"></div>
       </div>
       
@@ -3846,25 +3846,44 @@ function historialQuincenas() {
   return lista;
 }
 
+// Junta las quincenas de cada mes en un solo total por mes
+function historialMeses() {
+  const hoy = new Date();
+  const meses = [];
+  historialQuincenas().forEach(q => {
+    const mes = q.etiqueta.split(' ')[0];
+    let item = meses[meses.length - 1];
+    if (!item || item.etiqueta !== mes) {
+      item = { etiqueta: mes, ventas: 0, sinDatos: q.sinDatos };
+      meses.push(item);
+    }
+    item.ventas += q.ventas;
+  });
+  // El último mes de la lista es el que está en curso si es el mes de hoy
+  const ultimo = meses[meses.length - 1];
+  if (ultimo && ultimo.etiqueta === MESES_CORTOS[hoy.getMonth()]) ultimo.enCurso = true;
+  return meses;
+}
+
 function generarGraficaQuincenas() {
   const container = document.getElementById('chartQuincenas');
   if (!container) return;
   
-  const lista = historialQuincenas();
+  const lista = historialMeses();
   const conDatos = lista.filter(x => !x.sinDatos);
   const maxVentas = Math.max(...conDatos.map(x => x.ventas), 1);
   const mejor = conDatos.reduce((a, b) => (b.ventas > (a ? a.ventas : 0) ? b : a), null);
   
   container.innerHTML = lista.map(x => `
     <div class="qhist-row${x === mejor ? ' best' : ''}">
-      <span class="qhist-label">${x.etiqueta}</span>
+      <span class="qhist-label">${x.etiqueta}${x.enCurso ? '*' : ''}</span>
       ${x.sinDatos
         ? `<span class="qhist-track" style="background:none;"><span class="qhist-empty">sin datos en este equipo</span></span><span class="qhist-value"></span>`
         : `<span class="qhist-track"><span class="qhist-fill" style="display:block; width:${(x.ventas / maxVentas * 100).toFixed(1)}%;"></span></span>
            <span class="qhist-value">$${x.ventas.toFixed(0)}</span>`}
     </div>
   `).join('') + (mejor && mejor.ventas > 0
-    ? `<div class="qhist-caption">En rojo la mejor quincena: ${mejor.etiqueta}, $${mejor.ventas.toFixed(0)}.</div>`
+    ? `<div class="qhist-caption">En rojo el mejor mes: ${mejor.etiqueta}, $${mejor.ventas.toFixed(0)}.${lista.some(x => x.enCurso) ? ` * ${lista.find(x => x.enCurso).etiqueta} todavía está en curso.` : ''}</div>`
     : '');
 }
 
