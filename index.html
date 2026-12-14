@@ -908,6 +908,114 @@ body {
   margin-top: 10px;
 }
 
+/* Tarjeta de quincena en bloques: entra / sale / queda */
+.q-block {
+  background: rgba(255,255,255,0.05);
+  border-radius: 12px;
+  padding: 4px 12px 8px;
+  margin-bottom: 10px;
+}
+.q-block:last-child { margin-bottom: 0; }
+.q-block-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #d1526a;
+  font-weight: 700;
+  padding: 8px 0 2px;
+}
+.q-block .payroll-row {
+  font-size: 15px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.12);
+}
+.q-block .payroll-row:last-child { border-bottom: none; }
+.q-block .payroll-row.q-sub {
+  font-size: 13px;
+  opacity: 0.8;
+  padding: 6px 0 6px 12px;
+}
+.q-note {
+  opacity: 0.6;
+  font-size: 12px;
+  font-weight: 400;
+}
+.q-bar-wrap {
+  padding: 8px 0 8px 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.12);
+}
+.q-bar {
+  height: 8px;
+  background: rgba(255,255,255,0.15);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.q-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s;
+}
+.q-bar-caption {
+  font-size: 12px;
+  opacity: 0.7;
+  margin-top: 5px;
+}
+.q-result .payroll-row {
+  font-size: 20px;
+  font-weight: 700;
+}
+.q-margin {
+  font-size: 13px;
+  opacity: 0.8;
+  padding-bottom: 4px;
+}
+
+/* Gráfica de ventas por quincena desde julio (barras horizontales) */
+.qhist-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 7px 0;
+  font-size: 13px;
+}
+.qhist-label {
+  width: 58px;
+  flex-shrink: 0;
+  color: #666;
+  font-weight: 600;
+}
+.qhist-track {
+  flex: 1;
+  height: 18px;
+  background: #f1f1f1;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.qhist-fill {
+  height: 100%;
+  background: #e0b3bb;
+  border-radius: 4px;
+}
+.qhist-row.best .qhist-fill { background: #B3253D; }
+.qhist-row.best .qhist-label,
+.qhist-row.best .qhist-value { color: #B3253D; }
+.qhist-value {
+  width: 48px;
+  flex-shrink: 0;
+  text-align: right;
+  font-weight: 700;
+  color: #0a0f18;
+}
+.qhist-empty {
+  font-size: 12px;
+  color: #999;
+}
+.qhist-caption {
+  font-size: 12px;
+  color: #666;
+  margin-top: 10px;
+}
+
 .payroll-total-card {
   background: #f0f0f0;
   color: #333;
@@ -1579,7 +1687,7 @@ body {
       <div class="stat-card">
         <div class="stat-label">Ganancia</div>
         <div class="stat-value" id="gananciaTotal">$0</div>
-        <div class="stat-sub">Neta del mes</div>
+        <div class="stat-sub" id="margenMes">Neta del mes</div>
       </div>
       
       <div class="stat-card">
@@ -1592,6 +1700,10 @@ body {
         <div class="stat-label">Nómina</div>
         <div class="stat-value" id="nominaTotal">$0</div>
         <div class="stat-sub" id="pctNomina">0%</div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressNomina" style="width: 0%"></div>
+        </div>
+        <div class="stat-sub" id="techoNominaMes">Techo: 34%</div>
       </div>
     </div>
     
@@ -1601,8 +1713,8 @@ body {
     
     <div class="chart-container" style="padding-bottom: 0;">
       <div class="chart-card">
-        <h3>Ingresos por Quincena</h3>
-        <div class="bar-chart" id="chartQuincenas"></div>
+        <h3>Ventas por quincena (desde julio)</h3>
+        <div id="chartQuincenas"></div>
       </div>
       
       <div class="chart-card">
@@ -2427,6 +2539,13 @@ function desglosarGastosQuincena(inicio, fin) {
   return filas;
 }
 
+// Llenado de una barra que va hacia un techo: verde mientras no se pasa, roja (llena) si se pasa
+function barraTecho(valor, techo) {
+  if (techo <= 0) return { pct: valor > 0 ? 100 : 0, color: valor > 0 ? '#F44336' : '#8BC34A' };
+  const pct = Math.min(valor / techo * 100, 100);
+  return { pct, color: valor > techo ? '#F44336' : '#8BC34A' };
+}
+
 function toggleGastosQuincena(q) {
   const el = document.getElementById(`gastosQuincenaDetalle_${q}`);
   if (!el) return;
@@ -2474,7 +2593,7 @@ function generarResumenQuincenas() {
     const filasOperarios = operarios
       .filter(op => pagoPorOperario[op.id].dias > 0)
       .map(op => `
-        <div class="payroll-row">
+        <div class="payroll-row q-sub">
           <span>${op.nombre}</span>
           <span>${pagoPorOperario[op.id].dias}d · $${pagoPorOperario[op.id].pago.toFixed(0)}</span>
         </div>
@@ -2483,55 +2602,77 @@ function generarResumenQuincenas() {
     const desglose = desglosarGastosQuincena(inicio, fin);
     const desgloseHTML = desglose.length 
       ? desglose.map(f => `
-          <div class="payroll-row" style="font-size:12px; opacity:0.85; border-color: rgba(255,255,255,0.15);">
+          <div class="payroll-row q-sub">
             <span>Día ${f.dia} · ${f.concepto}</span>
             <span>$${f.monto.toFixed(2)}</span>
           </div>
         `).join('')
-      : `<div class="payroll-row" style="font-size:12px; opacity:0.6; border-color: rgba(255,255,255,0.15);"><span>Sin gastos registrados</span><span></span></div>`;
+      : `<div class="payroll-row q-sub" style="opacity:0.6;"><span>Sin gastos registrados</span><span></span></div>`;
+    
+    // Barra de nómina hacia el techo
+    const llenado = barraTecho(nomina, techoNomina);
+    // Margen: qué parte de cada dólar vendido queda como ganancia
+    const margen = ventas > 0 ? ganancia / ventas * 100 : null;
     
     const card = document.createElement('div');
     card.className = 'payroll-card';
     card.style.marginBottom = '15px';
     card.innerHTML = `
       <h3>Quincena ${q} <span style="opacity:0.7; font-weight:400; font-size:13px;">(${inicio}-${fin} ${MESES[mesActual].substring(0, 3)})</span></h3>
-      <div class="payroll-row">
-        <span>Ventas</span>
-        <span>$${ventas.toFixed(0)} <span style="opacity:0.6; font-size:11px;">(${pct}% meta)</span></span>
+
+      <div class="q-block">
+        <div class="q-block-title">Lo que entra</div>
+        <div class="payroll-row">
+          <span>Ventas</span>
+          <span>$${ventas.toFixed(0)} <span class="q-note">(${pct}% meta)</span></span>
+        </div>
       </div>
-      <div class="payroll-row" style="cursor:pointer;" onclick="toggleGastosQuincena(${q})">
-        <span>Gastos <span style="font-size:10px; opacity:0.7;">▼ ver detalle</span></span>
-        <span>$${gastos.toFixed(0)}</span>
+
+      <div class="q-block">
+        <div class="q-block-title">Lo que sale</div>
+        <div class="payroll-row" style="cursor:pointer;" onclick="toggleGastosQuincena(${q})">
+          <span>Gastos <span style="font-size:10px; opacity:0.7;">▼ ver detalle</span></span>
+          <span>$${gastos.toFixed(0)}</span>
+        </div>
+        <div id="gastosQuincenaDetalle_${q}" style="display:none;">
+          ${desgloseHTML}
+        </div>
+        <div class="payroll-row">
+          <span>Nómina Total</span>
+          <span>$${nomina.toFixed(0)}${pctNominaQ !== null ? ` <span class="q-note">(${pctNominaQ}% de ventas)</span>` : ''}</span>
+        </div>
+        ${filasOperarios}
+        <div class="q-bar-wrap">
+          <div class="q-bar"><div class="q-bar-fill" style="width:${llenado.pct}%; background:${llenado.color};"></div></div>
+          <div class="q-bar-caption">$${nomina.toFixed(0)} de $${techoNomina.toFixed(0)} de techo</div>
+        </div>
+        <div class="payroll-row q-sub">
+          <span>Techo de nómina (${TECHO_NOMINA_PCT}%)</span>
+          <span>$${techoNomina.toFixed(0)}</span>
+        </div>
+        <div class="payroll-row q-sub" style="opacity:1;">
+          <span>${espacioNomina >= 0 ? 'Espacio disponible' : 'Excedido por'}</span>
+          <span style="font-weight:600; color: ${espacioNomina >= 0 ? '#8BC34A' : '#F44336'}">$${Math.abs(espacioNomina).toFixed(0)}</span>
+        </div>
+        ${pagadoEmpleados > 0 ? `
+        <div class="payroll-row q-sub">
+          <span>Pagado a empleados</span>
+          <span>$${pagadoEmpleados.toFixed(0)}</span>
+        </div>` : ''}
+        ${pagosOtros > 0 ? `
+        <div class="payroll-row">
+          <span>Publicidad y otros pagos</span>
+          <span>$${pagosOtros.toFixed(0)}</span>
+        </div>` : ''}
       </div>
-      <div id="gastosQuincenaDetalle_${q}" style="display:none; margin: -4px 0 4px 0;">
-        ${desgloseHTML}
-      </div>
-      ${filasOperarios}
-      <div class="payroll-row">
-        <span>Nómina Total</span>
-        <span>$${nomina.toFixed(0)}${pctNominaQ !== null ? ` <span style="opacity:0.6; font-size:11px;">(${pctNominaQ}% de ventas)</span>` : ''}</span>
-      </div>
-      <div class="payroll-row" style="font-size:12px; opacity:0.85;">
-        <span>Techo de nómina (${TECHO_NOMINA_PCT}%)</span>
-        <span>$${techoNomina.toFixed(0)}</span>
-      </div>
-      <div class="payroll-row" style="font-size:12px;">
-        <span>${espacioNomina >= 0 ? 'Espacio disponible' : 'Excedido por'}</span>
-        <span style="font-weight:600; color: ${espacioNomina >= 0 ? '#8BC34A' : '#F44336'}">$${Math.abs(espacioNomina).toFixed(0)}</span>
-      </div>
-      ${pagadoEmpleados > 0 ? `
-      <div class="payroll-row" style="font-size:12px; opacity:0.85;">
-        <span>Pagado a empleados</span>
-        <span>$${pagadoEmpleados.toFixed(0)}</span>
-      </div>` : ''}
-      ${pagosOtros > 0 ? `
-      <div class="payroll-row">
-        <span>Publicidad y otros pagos</span>
-        <span>$${pagosOtros.toFixed(0)}</span>
-      </div>` : ''}
-      <div class="payroll-row total">
-        <span>Ganancia Neta</span>
-        <span style="color: ${ganancia >= 0 ? '#8BC34A' : '#F44336'}">$${ganancia.toFixed(0)}</span>
+
+      <div class="q-block q-result">
+        <div class="q-block-title">Lo que queda</div>
+        <div class="payroll-row">
+          <span>Ganancia Neta</span>
+          <span style="color: ${ganancia >= 0 ? '#8BC34A' : '#F44336'}">$${ganancia.toFixed(0)}</span>
+        </div>
+        ${margen !== null ? `<div class="q-margin">Margen ${margen.toFixed(0)}%: de cada $1 vendido quedan $${(margen / 100).toFixed(2)}</div>` : ''}
       </div>
     `;
     container.appendChild(card);
@@ -2794,6 +2935,19 @@ function actualizarTotales() {
   
   const pctNomina = ingresoTotal > 0 ? (nominaTotal / ingresoTotal * 100).toFixed(0) : 0;
   document.getElementById('pctNomina').textContent = `${pctNomina}% del ingreso`;
+
+  // Barra de nómina del mes: se llena hacia el techo (TECHO_NOMINA_PCT% del ingreso); verde abajo, roja si se pasa
+  const techoNominaMes = ingresoTotal * TECHO_NOMINA_PCT / 100;
+  const llenadoNominaMes = barraTecho(nominaTotal, techoNominaMes);
+  const barraNominaMes = document.getElementById('progressNomina');
+  barraNominaMes.style.width = llenadoNominaMes.pct + '%';
+  barraNominaMes.style.background = llenadoNominaMes.color;
+  document.getElementById('techoNominaMes').textContent = `Techo ${TECHO_NOMINA_PCT}%: $${techoNominaMes.toFixed(0)}`;
+
+  // Margen: cuánto queda de cada dólar vendido
+  document.getElementById('margenMes').textContent = ingresoTotal > 0
+    ? `Neta del mes · margen ${(gananciaTotal / ingresoTotal * 100).toFixed(0)}%`
+    : 'Neta del mes';
   
   Object.keys(pagoPorOperario).forEach(id => {
     const diasEl = document.getElementById(`dias_${id}`);
@@ -3485,36 +3639,67 @@ function generarGraficas() {
   generarGraficaTendencia();
 }
 
+// Gráfica de ventas por quincena desde julio 2026, con los meses guardados en este dispositivo
+// (los mismos que usa el reporte CSV). La mejor quincena sale en rojo.
+const INICIO_HISTORIAL = { year: 2026, mes: 6 }; // julio 2026
+const MESES_CORTOS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+function historialQuincenas() {
+  const hoy = new Date();
+  // Hasta el mes más reciente entre hoy y el mes abierto en pantalla
+  let finY = hoy.getFullYear(), finM = hoy.getMonth();
+  if (yearActual > finY || (yearActual === finY && mesActual > finM)) { finY = yearActual; finM = mesActual; }
+  const lista = [];
+  let y = INICIO_HISTORIAL.year, m = INICIO_HISTORIAL.mes;
+  while (y < finY || (y === finY && m <= finM)) {
+    let datosMes = null;
+    if (y === yearActual && m === mesActual) {
+      datosMes = datos;
+    } else {
+      try {
+        const guardado = localStorage.getItem(`andrade_${y}_${m}`);
+        if (guardado) datosMes = JSON.parse(guardado);
+      } catch (e) { datosMes = null; }
+    }
+    const ventasQ = { 1: 0, 2: 0 };
+    if (datosMes) {
+      Object.keys(datosMes).forEach(dia => {
+        const d = datosMes[dia];
+        if (d && d.abierto) ventasQ[getQuincena(parseInt(dia))] += parseFloat(d.ingreso) || 0;
+      });
+    }
+    [1, 2].forEach(q => {
+      // No mostrar una quincena que todavía no empieza
+      const empieza = new Date(y, m, q === 1 ? 1 : 16);
+      if (empieza > hoy && ventasQ[q] === 0) return;
+      lista.push({ etiqueta: `${MESES_CORTOS[m]} Q${q}`, ventas: ventasQ[q], sinDatos: !datosMes });
+    });
+    m++;
+    if (m > 11) { m = 0; y++; }
+  }
+  return lista;
+}
+
 function generarGraficaQuincenas() {
   const container = document.getElementById('chartQuincenas');
   if (!container) return;
-  container.innerHTML = '';
   
-  const quincenas = {};
+  const lista = historialQuincenas();
+  const conDatos = lista.filter(x => !x.sinDatos);
+  const maxVentas = Math.max(...conDatos.map(x => x.ventas), 1);
+  const mejor = conDatos.reduce((a, b) => (b.ventas > (a ? a.ventas : 0) ? b : a), null);
   
-  Object.keys(datos).forEach(dia => {
-    const numQuincena = getQuincena(parseInt(dia));
-    if (!quincenas[numQuincena]) quincenas[numQuincena] = 0;
-    if (datos[dia].abierto) {
-      quincenas[numQuincena] += datos[dia].ingreso;
-    }
-  });
-  
-  const maxIngreso = Math.max(...Object.values(quincenas), META_QUINCENAL, 1);
-  
-  for (let q = 1; q <= 2; q++) {
-    const valor = quincenas[q] || 0;
-    const height = (valor / maxIngreso) * 100;
-    
-    const bar = document.createElement('div');
-    bar.className = 'bar';
-    bar.style.height = height + '%';
-    bar.innerHTML = `
-      <div class="bar-value">$${valor.toFixed(0)}</div>
-      <div class="bar-label">Q${q}</div>
-    `;
-    container.appendChild(bar);
-  }
+  container.innerHTML = lista.map(x => `
+    <div class="qhist-row${x === mejor ? ' best' : ''}">
+      <span class="qhist-label">${x.etiqueta}</span>
+      ${x.sinDatos
+        ? `<span class="qhist-track" style="background:none;"><span class="qhist-empty">sin datos en este equipo</span></span><span class="qhist-value"></span>`
+        : `<span class="qhist-track"><span class="qhist-fill" style="display:block; width:${(x.ventas / maxVentas * 100).toFixed(1)}%;"></span></span>
+           <span class="qhist-value">$${x.ventas.toFixed(0)}</span>`}
+    </div>
+  `).join('') + (mejor && mejor.ventas > 0
+    ? `<div class="qhist-caption">En rojo la mejor quincena: ${mejor.etiqueta}, $${mejor.ventas.toFixed(0)}.</div>`
+    : '');
 }
 
 function generarGraficaTendencia() {
