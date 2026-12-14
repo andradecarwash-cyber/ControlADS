@@ -332,6 +332,8 @@ body {
 .semana-top { display: flex; align-items: center; gap: 6px; padding: 0 4px 8px; }
 .semana-titulo { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; color: #0a0f18; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .semana-titulo .dia-actual-aviso { display: inline; font-size: 12px; margin: 0 0 0 6px; }
+.semana-titulo .semana-volver { padding: 3px 8px; border-radius: 8px; background: #fbe9ec; color: #B3253D; font-weight: 700; }
+.semana-dia.otro-mes { opacity: 0.55; }
 .semana-nav { width: 34px; height: 34px; padding: 0; border-radius: 10px; border: 1.5px solid #eee; background: white; color: #B3253D; font-size: 18px; font-weight: 700; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .semana-nav:disabled { opacity: 0.3; cursor: default; }
 .semana-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
@@ -6071,8 +6073,30 @@ function renderSelectorDiaVenta() {
   if (!semanaVistaInicio || sel < semanaVistaInicio || sel >= sumarDias(semanaVistaInicio, 7)) {
     semanaVistaInicio = domingoDe(sel);
   }
-  document.getElementById('diaVentaFecha').textContent = `${DIAS_SEMANA[sel.getDay()]} ${dia} de ${MESES[mesActual].toLowerCase()}`;
+  renderSemanaVentas();
+}
+
+// Título de la franja: el día elegido, o qué semana se está viendo si se movió a otra
+function renderTituloSemana() {
+  const dia = ventaDiaSeleccionado;
+  const sel = new Date(yearActual, mesActual, dia);
+  const hoy = new Date();
+  const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  const fechaEl = document.getElementById('diaVentaFecha');
   const aviso = document.getElementById('diaVentaAviso');
+  aviso.onclick = null;
+  const fin = sumarDias(semanaVistaInicio, 6);
+  if (sel < semanaVistaInicio || sel > fin) {
+    const ini = semanaVistaInicio;
+    fechaEl.textContent = ini.getMonth() === fin.getMonth()
+      ? `${ini.getDate()} al ${fin.getDate()} de ${MESES[fin.getMonth()].toLowerCase()}`
+      : `${ini.getDate()} ${MESES[ini.getMonth()].slice(0, 3).toLowerCase()} al ${fin.getDate()} ${MESES[fin.getMonth()].slice(0, 3).toLowerCase()}`;
+    aviso.textContent = sel.getTime() === hoy0.getTime() ? 'Volver a hoy' : `Volver al ${dia}`;
+    aviso.className = 'dia-actual-aviso semana-volver';
+    aviso.onclick = (e) => { e.stopPropagation(); semanaVistaInicio = domingoDe(sel); renderSemanaVentas(); };
+    return;
+  }
+  fechaEl.textContent = `${DIAS_SEMANA[sel.getDay()]} ${dia} de ${MESES[mesActual].toLowerCase()}`;
   if (sel.getTime() === hoy0.getTime()) {
     aviso.textContent = 'Hoy';
     aviso.className = 'dia-actual-aviso';
@@ -6083,7 +6107,6 @@ function renderSelectorDiaVenta() {
     aviso.textContent = 'No es hoy';
     aviso.className = 'dia-actual-aviso otro-dia';
   }
-  renderSemanaVentas();
 }
 
 function renderSemanaVentas() {
@@ -6116,6 +6139,7 @@ function renderSemanaVentas() {
   const sig = document.getElementById('semanaSiguiente');
   if (ant) ant.disabled = sumarDias(semanaVistaInicio, -1).getFullYear() < yearActual;
   if (sig) sig.disabled = sumarDias(semanaVistaInicio, 7).getFullYear() > yearActual;
+  renderTituloSemana();
   prepararDeslizarSemana(cont);
 }
 
