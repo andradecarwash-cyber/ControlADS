@@ -1262,6 +1262,15 @@ body {
 .mas-libre { margin-bottom: 15px; }
 .mas-libre > summary { background: white; border-radius: 16px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
 .mas-libre[open] > summary { margin-bottom: 12px; }
+/* Caja y Resumen: secciones plegables, sin márgenes dobles adentro */
+.plegable > .caja-card, .plegable .projection-panel { margin: 0 0 4px; }
+.plegable .goals-container { padding: 0; }
+.plegable .chart-card { margin-bottom: 4px; }
+.plegable .projection-title { display: none; }
+details.plegable:has(> #panelProyeccion:empty) { display: none; }
+.caja-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.caja-acciones .gastos-add-btn { width: 100%; margin: 0; }
+#panelCaja > .caja-card:first-child { margin: 0 0 15px; }
 .mas-dato { font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: #B3253D; }
 
 /* Tarjeta de quincena en bloques: entra / sale / queda */
@@ -2381,10 +2390,7 @@ body.modo-tablet .cli-fila { cursor: default; }
 <!-- TAB: CAJA Y PAGOS -->
 <div id="tab-caja" class="tab-content">
   <div class="dashboard">
-    <div class="section-header">Caja</div>
     <div id="panelCaja"></div>
-
-    <div class="section-header">Pagos</div>
     <div id="panelPagos"></div>
   </div>
 </div>
@@ -2393,9 +2399,6 @@ body.modo-tablet .cli-fila { cursor: default; }
   <div class="dashboard">
     <!-- Panel Quincena Actual -->
     <div id="panelQuincenaActual"></div>
-    
-    <!-- Panel Proyección -->
-    <div id="panelProyeccion"></div>
     
     <!-- Panel Alertas -->
     <div id="panelAlertas"></div>
@@ -2433,18 +2436,26 @@ body.modo-tablet .cli-fila { cursor: default; }
       </div>
     </div>
     
-    <div class="section-header">Resumen por Quincena</div>
-    
-    <div id="resumenQuincenas"></div>
-    
-    <div class="chart-container" style="padding-bottom: 0;">
+    <details class="mas-seccion mas-libre plegable" data-seccion="res-proyeccion">
+      <summary class="mas-titulo">Proyección del mes <span class="mas-dato" id="resDatoProyeccion"></span></summary>
+      <div id="panelProyeccion"></div>
+    </details>
+
+    <details class="mas-seccion mas-libre plegable" data-seccion="res-quincenas">
+      <summary class="mas-titulo">Resumen por quincena</summary>
+      <div id="resumenQuincenas"></div>
+    </details>
+
+    <details class="mas-seccion mas-libre plegable" data-seccion="res-ventas-mes">
+      <summary class="mas-titulo">Ventas por mes</summary>
       <div class="chart-card">
-        <h3>Ventas por mes (desde julio)</h3>
         <div id="chartQuincenas"></div>
       </div>
-      
+    </details>
+
+    <details class="mas-seccion mas-libre plegable" data-seccion="res-tendencia">
+      <summary class="mas-titulo">Tendencia del mes</summary>
       <div class="chart-card">
-        <h3>Tendencia del Mes</h3>
         <svg class="line-chart" id="chartTendencia" viewBox="0 0 300 180">
           <defs>
             <linearGradient id="gradient" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -2454,8 +2465,10 @@ body.modo-tablet .cli-fila { cursor: default; }
           </defs>
         </svg>
       </div>
-    </div>
-    
+    </details>
+
+    <details class="mas-seccion mas-libre plegable" data-seccion="res-metas">
+    <summary class="mas-titulo">Metas <span class="mas-dato" id="resDatoMetas"></span></summary>
     <div class="goals-container">
       <div class="goal-card">
         <div class="goal-header">
@@ -2550,6 +2563,7 @@ body.modo-tablet .cli-fila { cursor: default; }
         </div>
       </div>
     </div>
+    </details>
   </div>
 </div>
 
@@ -4040,6 +4054,8 @@ function generarPanelProyeccion() {
   }
   
   const proyeccionMes = ingresoTotal + (promedioDiario * diasHabilesRestantes);
+  const datoProy = document.getElementById('resDatoProyeccion');
+  if (datoProy) datoProy.textContent = `$${proyeccionMes.toFixed(0)} de $${META_MENSUAL}`;
   const diferenciaMeta = proyeccionMes - META_MENSUAL;
   const faltaMes = META_MENSUAL - ingresoTotal;
   const necesitaPorDia = diasHabilesRestantes > 0 ? Math.ceil(faltaMes / diasHabilesRestantes) : 0;
@@ -4845,6 +4861,8 @@ function actualizarMetas() {
   document.getElementById('metaMensualActual').textContent = `$${ingresoTotal.toFixed(0)}`;
   document.getElementById('progressMensual').style.width = Math.min(pctMensual, 100) + '%';
   document.getElementById('pctMensual').textContent = pctMensual + '%';
+  const datoMetas = document.getElementById('resDatoMetas');
+  if (datoMetas) datoMetas.textContent = `Mes ${pctMensual}%`;
   textoFaltaMeta('faltaMensualLinea', metas.mensual - ingresoTotal);
   const ritmo = document.getElementById('ritmoMensual');
   if (ritmo) {
@@ -4945,6 +4963,7 @@ function renderCaja() {
     : '';
 
   // Ventas vs. lo registrado en caja, por quincena del mes que se está viendo
+  let faltanRegistrar = 0;
   const quincenasHTML = [1, 2].map(q => {
     const { inicio, fin } = rangoQuincena(q);
     let ventas = 0;
@@ -4957,6 +4976,7 @@ function renderCaja() {
       return dia >= inicio && dia <= fin;
     }));
     const dif = ventas - enCaja;
+    if (dif > 0.005) faltanRegistrar += dif;
     let resultado;
     if (Math.abs(dif) < 0.005) resultado = '<span style="color:#4caf50;">Al día</span>';
     else if (dif > 0) resultado = `<span style="color:#B3253D;">Faltan $${dif.toFixed(2)} por registrar</span>`;
@@ -5007,16 +5027,22 @@ function renderCaja() {
   cont.innerHTML = `
     <div class="caja-card">
       ${quedaHTML}
+      <div class="caja-acciones">
+        <button class="gastos-add-btn" onclick="agregarCaja()">+ Agregar a caja</button>
+        <button class="gastos-add-btn" onclick="agregarPago()">+ Agregar pago</button>
+      </div>
+    </div>
+    ${seccionPlegable('caja-quincenas', 'Caja por quincena', faltanRegistrar > 0.005 ? `Faltan $${faltanRegistrar.toFixed(2)}` : '', `<div class="caja-card">${quincenasHTML}</div>`)}
+    ${seccionPlegable('caja-entradas', 'Entradas', `$${totalEntro.toFixed(2)}`, `
+    <div class="caja-card">
       <div class="caja-totales">
         <div class="caja-total-item"><div class="caja-total-label">Efectivo</div><div class="caja-total-valor">$${efectivo.toFixed(2)}</div></div>
         <div class="caja-total-item"><div class="caja-total-label">Transferencias</div><div class="caja-total-valor">$${totalTransf.toFixed(2)}</div></div>
         <div class="caja-total-item principal entrada"><div class="caja-total-label">Total</div><div class="caja-total-valor">$${(efectivo + totalTransf).toFixed(2)}</div></div>
       </div>
       ${bancosHTML}
-      <button class="gastos-add-btn" style="width:100%; margin-bottom:6px;" onclick="agregarCaja()">+ Agregar a caja</button>
-      ${quincenasHTML}
       ${listaHTML || '<div style="text-align:center; padding:16px 0 4px; color:#999; font-size:13px;">Nada registrado en caja este mes</div>'}
-    </div>`;
+    </div>`)}`;
 }
 
 // Formulario para agregar dinero a la caja: efectivo (con fecha) o transferencia (con banco y fecha)
@@ -5199,7 +5225,7 @@ function renderPagos() {
       <button class="caja-item-del" aria-label="Opciones" onclick="eliminarPago('${p.id}')">⋯</button>
     </div>`).join('');
 
-  cont.innerHTML = `
+  cont.innerHTML = seccionPlegable('caja-pagos', 'Pagos', `$${sumaPagos(delMes).toFixed(2)}`, `
     <div class="caja-card">
       <div class="caja-totales" style="grid-template-columns: repeat(4, 1fr);">
         <div class="caja-total-item"><div class="caja-total-label">Empleados</div><div class="caja-total-valor" style="font-size:14px;">$${porCategoria('empleados').toFixed(0)}</div></div>
@@ -5207,10 +5233,9 @@ function renderPagos() {
         <div class="caja-total-item"><div class="caja-total-label">Otros</div><div class="caja-total-valor" style="font-size:14px;">$${porCategoria('otros').toFixed(0)}</div></div>
         <div class="caja-total-item principal"><div class="caja-total-label">Total</div><div class="caja-total-valor" style="font-size:14px;">$${sumaPagos(delMes).toFixed(0)}</div></div>
       </div>
-      <button class="gastos-add-btn" style="width:100%; margin-bottom:6px;" onclick="agregarPago()">+ Agregar pago</button>
       ${quincenasHTML}
       ${listaHTML || '<div style="text-align:center; padding:16px 0 4px; color:#999; font-size:13px;">Sin pagos registrados este mes</div>'}
-    </div>`;
+    </div>`);
 }
 
 // Formulario de pago: categoría, concepto, monto y fecha. La fecha decide de qué quincena se descuenta
@@ -8596,16 +8621,31 @@ function iniciarConSesion() {
 function seccionesMasAbiertas() {
   try { return JSON.parse(localStorage.getItem('andrade_mas_abiertas') || '[]'); } catch (e) { return []; }
 }
+function guardarSeccionAbierta(id, abierta) {
+  const lista = seccionesMasAbiertas().filter(x => x !== id);
+  if (abierta) lista.push(id);
+  localStorage.setItem('andrade_mas_abiertas', JSON.stringify(lista));
+}
+// Sección plegable que se arma desde JS (Caja): nace abierta o cerrada según lo que se dejó en este teléfono
+function seccionPlegable(id, titulo, dato, cuerpo) {
+  const abierta = seccionesMasAbiertas().includes(id);
+  return `<details class="mas-seccion mas-libre plegable" data-seccion="${id}"${abierta ? ' open' : ''}>
+    <summary class="mas-titulo">${titulo}${dato ? ` <span class="mas-dato">${dato}</span>` : ''}</summary>${cuerpo}</details>`;
+}
+let _escuchaPlegables = false;
 function prepararSeccionesMas() {
   const abiertas = seccionesMasAbiertas();
-  document.querySelectorAll('#tab-ajustes details.mas-seccion').forEach(sec => {
+  document.querySelectorAll('details.mas-seccion[data-seccion]').forEach(sec => {
     sec.open = abiertas.includes(sec.dataset.seccion);
-    sec.addEventListener('toggle', () => {
-      const lista = seccionesMasAbiertas().filter(x => x !== sec.dataset.seccion);
-      if (sec.open) lista.push(sec.dataset.seccion);
-      localStorage.setItem('andrade_mas_abiertas', JSON.stringify(lista));
-    });
   });
+  if (!_escuchaPlegables) {
+    _escuchaPlegables = true;
+    // 'toggle' no sube por el árbol, así que se escucha en captura para todas las secciones
+    document.addEventListener('toggle', e => {
+      const sec = e.target;
+      if (sec && sec.matches && sec.matches('details.mas-seccion[data-seccion]')) guardarSeccionAbierta(sec.dataset.seccion, sec.open);
+    }, true);
+  }
   actualizarDatosMas();
 }
 // Lo más importante de cada sección se ve aunque esté cerrada
