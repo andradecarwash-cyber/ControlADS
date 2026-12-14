@@ -3494,7 +3494,7 @@ function exportarDatos() {
     
     // Mostrar el código en una ventana de la app, con botón para copiarlo otra vez
     modalTextoLargo('Datos exportados',
-      `Ya está copiado en tu portapapeles.\n${numMeses} mes(es) incluido(s): ${escHTML(resumenMeses)}\nGuárdalo para importar en otra versión.`,
+      `Ya está copiado en tu portapapeles.\n${numMeses} mes(es) incluido(s): ${escHTML(resumenMeses)}\nGuárdalo como respaldo.`,
       { valor: base64Data, soloLectura: true });
   } catch (err) {
     // Si falla el copy, mostrar el código para copiar manualmente
