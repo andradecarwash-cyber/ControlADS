@@ -304,6 +304,14 @@ body {
 }
 .catalogo-editando .servicio-card { border-style: dashed; }
 
+.quien-trabajo-ventas {
+  margin: 0 20px 14px;
+  background: white;
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+}
+
 .modal-textarea {
   width: 100%;
   min-height: 110px;
@@ -1754,6 +1762,10 @@ body {
       <button class="dia-nav" id="diaVentaSiguiente" onclick="moverDiaVenta(1)" aria-label="Día siguiente">›</button>
     </div>
     <div class="dia-chips" id="diaVentaChips"></div>
+    <div class="quien-trabajo-ventas">
+      <div class="field-label">Quién trabajó este día</div>
+      <div class="team-grid" id="teamGridVentas"></div>
+    </div>
     <div id="estadoFirebase" style="text-align:center; font-size:11px; color:#999; padding:0 20px 10px;"></div>
 
     <div class="section-header" id="catalogoTitulo">Toca un servicio para agregarlo</div>
@@ -2860,8 +2872,25 @@ function toggleTeam(dia, persona) {
   
   renderTeamGrid(dia);
   renderPagoDelDia(dia);
+  if (dia === ventaDiaSeleccionado) renderTeamGridVentas();
   actualizarTotales();
   autoGuardar();
+}
+
+// Botones "Quién trabajó" en la pestaña Ventas, para el día elegido (mismos datos que en Días)
+function renderTeamGridVentas() {
+  const grid = document.getElementById('teamGridVentas');
+  const dia = ventaDiaSeleccionado;
+  if (!grid || !dia || !datos[dia]) return;
+  const visibles = operariosVisiblesEnDia(dia);
+  grid.style.gridTemplateColumns = `repeat(${Math.min(visibles.length, 3) || 1}, 1fr)`;
+  grid.innerHTML = visibles.map(op => `<button class="team-btn ${datos[dia][op.id] ? 'active' : ''}" onclick="toggleTeamVentas('${op.id}')">${op.nombre}</button>`).join('');
+}
+
+function toggleTeamVentas(persona) {
+  const dia = ventaDiaSeleccionado;
+  if (!dia || !datos[dia]) return;
+  toggleTeam(dia, persona);
 }
 
 function renderTeamGrid(dia) {
@@ -4989,6 +5018,7 @@ function renderTabVentas() {
   }
   if (!datos[dia].ventasDetalle) datos[dia].ventasDetalle = [];
   
+  renderTeamGridVentas();
   renderCatalogoServicios();
   renderCatalogoVehiculos();
   actualizarVistaVentasHoy(dia);
