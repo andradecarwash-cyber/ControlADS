@@ -1521,17 +1521,69 @@ body {
 .caja-item-fecha { font-size: 12px; color: #999; margin-top: 2px; }
 .caja-item-monto { font-size: 15px; font-weight: 700; color: #B3253D; white-space: nowrap; }
 
+.caja-item-monto.entrada { color: #2e7d32; }
+
 .caja-item-del {
-  background: none;
+  background: #f3f3f3;
   border: none;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
   font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  color: #c0392b;
-  text-decoration: underline;
-  padding: 2px 1px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  color: #888;
+  padding: 0 0 6px;
   cursor: pointer;
 }
+
+.caja-total-item.principal.entrada { background: #eaf5eb; }
+.caja-total-item.principal.entrada .caja-total-valor { color: #2e7d32; }
+
+.caja-queda {
+  background: #eaf5eb;
+  border-radius: 12px;
+  padding: 12px 10px;
+  text-align: center;
+  margin-bottom: 10px;
+}
+.caja-queda.negativo { background: #f7e9ec; }
+.caja-queda-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #4a7d4f;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.caja-queda.negativo .caja-queda-label { color: #B3253D; }
+.caja-queda-valor {
+  font-size: 30px;
+  font-weight: 800;
+  color: #2e7d32;
+  margin: 2px 0;
+}
+.caja-queda.negativo .caja-queda-valor { color: #B3253D; }
+.caja-queda-sub { font-size: 12px; color: #666; }
+
+.caja-quincena-vacia {
+  display: flex;
+  justify-content: space-between;
+  color: #999;
+}
+.caja-quincena-vacia span:first-child { font-weight: 700; color: #777; }
+
+.nomina-barra {
+  height: 8px;
+  background: #eee;
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 8px 0 3px;
+}
+.nomina-barra-fill { height: 100%; background: #B3253D; border-radius: 4px; }
+.nomina-barra-fill.completa { background: #2e7d32; }
+.nomina-barra-texto { font-size: 12px; color: #666; }
 
 .caja-tipo-toggle {
   display: grid;
@@ -4205,6 +4257,9 @@ function renderCaja() {
     const quedaEnCaja = pagosQ > 0
       ? `<div class="caja-quincena-resultado" style="color:#333;">Queda en caja ${(enCaja - pagosQ) < 0 ? '-' : ''}$${Math.abs(enCaja - pagosQ).toFixed(2)}</div>`
       : '';
+    if (ventas < 0.005 && enCaja < 0.005 && pagosQ < 0.005) {
+      return `<div class="caja-quincena caja-quincena-vacia"><span>Quincena ${q} (${inicio}-${fin})</span><span>Sin movimientos</span></div>`;
+    }
     return `
       <div class="caja-quincena">
         <div class="caja-quincena-titulo">Quincena ${q === 1 ? '1' : '2'} (${inicio}-${fin})</div>
@@ -4223,16 +4278,27 @@ function renderCaja() {
         <div class="caja-item-tipo">${c.tipo === 'efectivo' ? 'Efectivo' : 'Transferencia' + (c.banco ? ' · ' + c.banco : '')}</div>
         <div class="caja-item-fecha">${formatoFechaCaja(c.fecha)}</div>
       </div>
-      <div class="caja-item-monto">$${(parseFloat(c.monto) || 0).toFixed(2)}</div>
-      <button class="caja-item-del" onclick="eliminarCaja('${c.id}')">Quitar</button>
+      <div class="caja-item-monto entrada">+$${(parseFloat(c.monto) || 0).toFixed(2)}</div>
+      <button class="caja-item-del" aria-label="Opciones" onclick="eliminarCaja('${c.id}')">⋯</button>
     </div>`).join('');
+
+  const totalEntro = efectivo + totalTransf;
+  const totalSalio = sumaPagos(pagosDelMes());
+  const queda = totalEntro - totalSalio;
+  const quedaHTML = `
+      <div class="caja-queda${queda < -0.005 ? ' negativo' : ''}">
+        <div class="caja-queda-label">Queda en caja</div>
+        <div class="caja-queda-valor">${queda < -0.005 ? '-' : ''}$${Math.abs(queda).toFixed(2)}</div>
+        <div class="caja-queda-sub">Entró $${totalEntro.toFixed(2)} · Salió $${totalSalio.toFixed(2)} en pagos</div>
+      </div>`;
 
   cont.innerHTML = `
     <div class="caja-card">
+      ${quedaHTML}
       <div class="caja-totales">
         <div class="caja-total-item"><div class="caja-total-label">Efectivo</div><div class="caja-total-valor">$${efectivo.toFixed(2)}</div></div>
         <div class="caja-total-item"><div class="caja-total-label">Transferencias</div><div class="caja-total-valor">$${totalTransf.toFixed(2)}</div></div>
-        <div class="caja-total-item principal"><div class="caja-total-label">Total</div><div class="caja-total-valor">$${(efectivo + totalTransf).toFixed(2)}</div></div>
+        <div class="caja-total-item principal entrada"><div class="caja-total-label">Total</div><div class="caja-total-valor">$${(efectivo + totalTransf).toFixed(2)}</div></div>
       </div>
       ${bancosHTML}
       <button class="gastos-add-btn" style="width:100%; margin-bottom:6px;" onclick="agregarCaja()">+ Agregar a caja</button>
@@ -4393,9 +4459,18 @@ function renderPagos() {
       else if (dif > 0) resultado = `<span style="color:#B3253D;">Falta pagar $${dif.toFixed(2)} de nómina</span>`;
       else resultado = `<span style="color:#999;">Pagaste $${Math.abs(dif).toFixed(2)} de más en nómina</span>`;
     }
+    const tituloQ = `Quincena ${q} · ${q === 1 ? 'pago del 15' : 'pago de fin de mes'}`;
+    if (nomina < 0.005 && sumaPagos(lista) < 0.005) {
+      return `<div class="caja-quincena caja-quincena-vacia"><span>${tituloQ}</span><span>Sin pagos</span></div>`;
+    }
+    const barra = nomina > 0
+      ? `<div class="nomina-barra"><div class="nomina-barra-fill${pagadoEmpleados >= nomina - 0.005 ? ' completa' : ''}" style="width:${Math.min(100, pagadoEmpleados / nomina * 100).toFixed(1)}%"></div></div>
+         <div class="nomina-barra-texto">Nómina: $${pagadoEmpleados.toFixed(2)} pagado de $${nomina.toFixed(2)}</div>`
+      : '';
     return `
       <div class="caja-quincena">
-        <div class="caja-quincena-titulo">Quincena ${q} · ${q === 1 ? 'pago del 15' : 'pago de fin de mes'}</div>
+        <div class="caja-quincena-titulo">${tituloQ}</div>
+        ${barra}
         ${filas.map(([etq, val]) => `<div class="caja-quincena-fila"><span>${etq}</span><span>$${val.toFixed(2)}</span></div>`).join('')}
         ${resultado ? `<div class="caja-quincena-resultado">${resultado}</div>` : ''}
       </div>`;
@@ -4408,8 +4483,8 @@ function renderPagos() {
         <div class="caja-item-tipo">${p.concepto}</div>
         <div class="caja-item-fecha">${CATEGORIAS_PAGO[p.categoria] || 'Otros'} · ${formatoFechaCaja(p.fecha)}</div>
       </div>
-      <div class="caja-item-monto">$${(parseFloat(p.monto) || 0).toFixed(2)}</div>
-      <button class="caja-item-del" onclick="eliminarPago('${p.id}')">Quitar</button>
+      <div class="caja-item-monto">-$${(parseFloat(p.monto) || 0).toFixed(2)}</div>
+      <button class="caja-item-del" aria-label="Opciones" onclick="eliminarPago('${p.id}')">⋯</button>
     </div>`).join('');
 
   cont.innerHTML = `
