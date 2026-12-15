@@ -6160,6 +6160,10 @@ function infoClientes() {
   return Object.assign({}, INFO_CLIENTES_BASE, paraClientes.info || {});
 }
 
+function esServicioInterno(g) {
+  return /express/i.test(g.nombre + ' ' + g.categoria);
+}
+
 // Agrupa las variantes de tamaño de un mismo servicio en una sola tarjeta
 function gruposCatalogoClientes(incluirOcultos) {
   const grupos = [];
@@ -6183,7 +6187,8 @@ function gruposCatalogoClientes(incluirOcultos) {
       incluye: (d.incluye || []).filter(Boolean),
       nota: d.nota || '',
       destacado: !!d.destacado,
-      oculto: !!d.oculto
+      // Los lavados express son solo internos: no se muestran a menos que Juan los marque para mostrar
+      oculto: typeof d.oculto === 'boolean' ? d.oculto : esServicioInterno(g)
     };
   }).filter(g => incluirOcultos || !g.oculto);
 }
