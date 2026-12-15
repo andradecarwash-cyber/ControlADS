@@ -5138,11 +5138,9 @@ function renderCaja() {
     else if (dif > 0) resultado = `<span style="color:#B3253D;">Faltan $${dif.toFixed(2)} por registrar</span>`;
     else resultado = `<span style="color:#999;">Registraste $${Math.abs(dif).toFixed(2)} de más</span>`;
     // Los pagos (empleados, publicidad, otros) de esa quincena salen de lo que hay en caja
-    // También los gastos del día que se anotan en Ventas
-    const gastosQ = gastosDiaQuincena(q);
-    const pagosQ = sumaPagos(pagosDeQuincena(q)) + gastosQ;
+    const pagosQ = sumaPagos(pagosDeQuincena(q));
     const filaPagos = pagosQ > 0
-      ? `<div class="caja-quincena-fila"><span>${gastosQ > 0 ? 'Pagos y gastos del día' : 'Pagos de la quincena'}</span><span>- $${pagosQ.toFixed(2)}</span></div>`
+      ? `<div class="caja-quincena-fila"><span>Pagos de la quincena</span><span>- $${pagosQ.toFixed(2)}</span></div>`
       : '';
     const quedaEnCaja = pagosQ > 0
       ? `<div class="caja-quincena-resultado" style="color:#333;">Queda en caja ${(enCaja - pagosQ) < 0 ? '-' : ''}$${Math.abs(enCaja - pagosQ).toFixed(2)}</div>`
@@ -5173,14 +5171,13 @@ function renderCaja() {
     </div>`).join('');
 
   const totalEntro = efectivo + totalTransf;
-  const gastosDiaMes = gastosDiaQuincena(1) + gastosDiaQuincena(2);
-  const totalSalio = sumaPagos(pagosDelMes()) + gastosDiaMes;
+  const totalSalio = sumaPagos(pagosDelMes());
   const queda = totalEntro - totalSalio;
   const quedaHTML = `
       <div class="caja-queda${queda < -0.005 ? ' negativo' : ''}">
         <div class="caja-queda-label">Queda en caja</div>
         <div class="caja-queda-valor">${queda < -0.005 ? '-' : ''}$${Math.abs(queda).toFixed(2)}</div>
-        <div class="caja-queda-sub">Entró $${totalEntro.toFixed(2)} · Salió $${totalSalio.toFixed(2)} en pagos${gastosDiaMes > 0 ? ' y gastos' : ''}</div>
+        <div class="caja-queda-sub">Entró $${totalEntro.toFixed(2)} · Salió $${totalSalio.toFixed(2)} en pagos</div>
       </div>`;
 
   cont.innerHTML = `
@@ -5309,12 +5306,6 @@ function pagosDeQuincena(q) {
   });
 }
 
-// Gastos del día (los que se anotan en Ventas) de una quincena: también salen de caja
-function gastosDiaQuincena(q) {
-  const { inicio, fin } = rangoQuincena(q);
-  return desglosarGastosQuincena(inicio, fin).reduce((s, g) => s + (parseFloat(g.monto) || 0), 0);
-}
-
 // Nómina calculada (días trabajados x pago del día) de una quincena; opcionalmente de un solo empleado
 function nominaQuincena(q, opId) {
   const { inicio, fin } = rangoQuincena(q);
@@ -5349,14 +5340,11 @@ function renderPagos() {
     const nomina = nominaQuincena(q);
     const pagadoEmpleados = sumaPagos(lista.filter(p => p.categoria === 'empleados'));
     const otros = sumaPagos(lista.filter(p => p.categoria !== 'empleados'));
-    const gastosDia = gastosDiaQuincena(q);
-    const totalQ = sumaPagos(lista) + gastosDia;
     const filas = [];
     if (nomina > 0) filas.push(['Nómina calculada', nomina]);
     if (pagadoEmpleados > 0) filas.push(['Pagado a empleados', pagadoEmpleados]);
     if (otros > 0) filas.push(['Publicidad y otros', otros]);
-    if (gastosDia > 0) filas.push(['Gastos del día', gastosDia]);
-    filas.push(['Total pagos', totalQ]);
+    filas.push(['Total pagos', sumaPagos(lista)]);
 
     let resultado = '';
     if (nomina > 0 || pagadoEmpleados > 0) {
@@ -5366,7 +5354,7 @@ function renderPagos() {
       else resultado = `<span style="color:#999;">Pagaste $${Math.abs(dif).toFixed(2)} de más en nómina</span>`;
     }
     const tituloQ = `Quincena ${q} · ${q === 1 ? 'pago del 15' : 'pago de fin de mes'}`;
-    if (nomina < 0.005 && totalQ < 0.005) {
+    if (nomina < 0.005 && sumaPagos(lista) < 0.005) {
       return `<div class="caja-quincena caja-quincena-vacia"><span>${tituloQ}</span><span>Sin pagos</span></div>`;
     }
     const barra = nomina > 0
@@ -5382,27 +5370,8 @@ function renderPagos() {
       </div>`;
   }).join('');
 
-  // Gastos del día de cada quincena, como una línea más (se editan en Ventas)
-  const mesCorto = MESES[mesActual].slice(0, 3).toLowerCase();
-  const gastosDiaHTML = [2, 1].map(q => {
-    const total = gastosDiaQuincena(q);
-    if (total < 0.005) return '';
-    const { inicio, fin } = rangoQuincena(q);
-    return `
-    <div class="caja-item">
-      <div class="caja-item-info">
-        <div class="caja-item-tipo">Gastos del día · quincena ${q}</div>
-        <div class="caja-item-fecha">Anotados en Ventas · ${inicio} al ${fin} ${mesCorto}</div>
-      </div>
-      <div class="caja-item-monto">-$${total.toFixed(2)}</div>
-      <button class="caja-item-del" aria-label="Ver en Ventas" onclick="verGastosDiaQuincena(${q})">›</button>
-    </div>`;
-  }).join('');
-  const gastosDiaMes = gastosDiaQuincena(1) + gastosDiaQuincena(2);
-  const totalMes = sumaPagos(delMes) + gastosDiaMes;
-
   const ordenados = [...delMes].sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.id).localeCompare(String(a.id)));
-  const listaHTML = gastosDiaHTML + ordenados.map(p => `
+  const listaHTML = ordenados.map(p => `
     <div class="caja-item">
       <div class="caja-item-info">
         <div class="caja-item-tipo">${p.concepto}</div>
@@ -5412,28 +5381,17 @@ function renderPagos() {
       <button class="caja-item-del" aria-label="Opciones" onclick="eliminarPago('${p.id}')">⋯</button>
     </div>`).join('');
 
-  const fmtTile = n => n % 1 ? n.toFixed(2) : n.toFixed(0);
-  cont.innerHTML = seccionPlegable('caja-pagos', 'Pagos', `$${totalMes.toFixed(2)}`, `
+  cont.innerHTML = seccionPlegable('caja-pagos', 'Pagos', `$${sumaPagos(delMes).toFixed(2)}`, `
     <div class="caja-card">
-      <div class="caja-totales" style="grid-template-columns: repeat(${gastosDiaMes > 0 ? 5 : 4}, 1fr); gap:6px;">
-        <div class="caja-total-item"><div class="caja-total-label">Empleados</div><div class="caja-total-valor" style="font-size:14px;">$${fmtTile(porCategoria('empleados'))}</div></div>
-        <div class="caja-total-item"><div class="caja-total-label">Publicidad</div><div class="caja-total-valor" style="font-size:14px;">$${fmtTile(porCategoria('publicidad'))}</div></div>
-        <div class="caja-total-item"><div class="caja-total-label">Otros</div><div class="caja-total-valor" style="font-size:14px;">$${fmtTile(porCategoria('otros'))}</div></div>
-        ${gastosDiaMes > 0 ? `<div class="caja-total-item"><div class="caja-total-label">Del día</div><div class="caja-total-valor" style="font-size:14px;">$${fmtTile(gastosDiaMes)}</div></div>` : ''}
-        <div class="caja-total-item principal"><div class="caja-total-label">Total</div><div class="caja-total-valor" style="font-size:14px;">$${fmtTile(totalMes)}</div></div>
+      <div class="caja-totales" style="grid-template-columns: repeat(4, 1fr);">
+        <div class="caja-total-item"><div class="caja-total-label">Empleados</div><div class="caja-total-valor" style="font-size:14px;">$${porCategoria('empleados').toFixed(0)}</div></div>
+        <div class="caja-total-item"><div class="caja-total-label">Publicidad</div><div class="caja-total-valor" style="font-size:14px;">$${porCategoria('publicidad').toFixed(0)}</div></div>
+        <div class="caja-total-item"><div class="caja-total-label">Otros</div><div class="caja-total-valor" style="font-size:14px;">$${porCategoria('otros').toFixed(0)}</div></div>
+        <div class="caja-total-item principal"><div class="caja-total-label">Total</div><div class="caja-total-valor" style="font-size:14px;">$${sumaPagos(delMes).toFixed(0)}</div></div>
       </div>
       ${quincenasHTML}
       ${listaHTML || '<div style="text-align:center; padding:16px 0 4px; color:#999; font-size:13px;">Sin pagos registrados este mes</div>'}
     </div>`);
-}
-
-// Lleva a Ventas, al último día con gastos de esa quincena
-function verGastosDiaQuincena(q) {
-  const { inicio, fin } = rangoQuincena(q);
-  const filas = desglosarGastosQuincena(inicio, fin);
-  if (!filas.length) return;
-  ventaDiaSeleccionado = filas[filas.length - 1].dia;
-  cambiarTab('ventas');
 }
 
 // Formulario de pago: categoría, concepto, monto y fecha. La fecha decide de qué quincena se descuenta
