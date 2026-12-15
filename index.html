@@ -5138,7 +5138,7 @@ function renderCaja() {
     else if (dif > 0) resultado = `<span style="color:#B3253D;">Faltan $${dif.toFixed(2)} por registrar</span>`;
     else resultado = `<span style="color:#999;">Registraste $${Math.abs(dif).toFixed(2)} de más</span>`;
     // Los pagos (empleados, publicidad, otros) de esa quincena salen de lo que hay en caja
-    const pagosQ = sumaPagos(pagosDeQuincena(q));
+    const pagosQ = sumaPagos(pagosDeQuincena(q).filter(saleDeCaja));
     const filaPagos = pagosQ > 0
       ? `<div class="caja-quincena-fila"><span>Pagos de la quincena</span><span>- $${pagosQ.toFixed(2)}</span></div>`
       : '';
@@ -5171,13 +5171,14 @@ function renderCaja() {
     </div>`).join('');
 
   const totalEntro = efectivo + totalTransf;
-  const totalSalio = sumaPagos(pagosDelMes());
+  const totalSalio = sumaPagos(pagosDelMes().filter(saleDeCaja));
+  const conTarjeta = sumaPagos(pagosDelMes().filter(p => !saleDeCaja(p)));
   const queda = totalEntro - totalSalio;
   const quedaHTML = `
       <div class="caja-queda${queda < -0.005 ? ' negativo' : ''}">
         <div class="caja-queda-label">Queda en caja</div>
         <div class="caja-queda-valor">${queda < -0.005 ? '-' : ''}$${Math.abs(queda).toFixed(2)}</div>
-        <div class="caja-queda-sub">Entró $${totalEntro.toFixed(2)} · Salió $${totalSalio.toFixed(2)} en pagos</div>
+        <div class="caja-queda-sub">Entró $${totalEntro.toFixed(2)} · Salió $${totalSalio.toFixed(2)} en pagos${conTarjeta > 0.005 ? ` · $${conTarjeta.toFixed(2)} con tarjeta` : ''}</div>
       </div>`;
 
   cont.innerHTML = `
@@ -5269,6 +5270,10 @@ function agregarCaja() {
 
 // ===== PAGOS: empleados (15 y fin de mes), publicidad y otros. Se descuentan de la quincena de su fecha =====
 const CATEGORIAS_PAGO = { empleados: 'Empleados', publicidad: 'Publicidad', otros: 'Otros' };
+// De dónde salió el pago. Los pagos viejos no tienen este dato.
+const ORIGENES_PAGO = { efectivo: 'Efectivo', cuenta: 'Cuenta', tarjeta: 'Tarjeta' };
+// Lo pagado con tarjeta no sale de la caja (se paga después); efectivo y cuenta sí
+const saleDeCaja = p => p.desde !== 'tarjeta';
 const CONCEPTOS_PAGO_SUGERIDOS = { publicidad: ['Meta Ads', 'TikTok Ads', 'Material impreso'], otros: [] };
 
 function cargarPagos() {
@@ -5375,10 +5380,10 @@ function renderPagos() {
     <div class="caja-item">
       <div class="caja-item-info">
         <div class="caja-item-tipo">${p.concepto}</div>
-        <div class="caja-item-fecha">${CATEGORIAS_PAGO[p.categoria] || 'Otros'} · ${formatoFechaCaja(p.fecha)}</div>
+        <div class="caja-item-fecha">${CATEGORIAS_PAGO[p.categoria] || 'Otros'} · ${formatoFechaCaja(p.fecha)}${ORIGENES_PAGO[p.desde] ? ' · ' + ORIGENES_PAGO[p.desde] : ''}</div>
       </div>
       <div class="caja-item-monto">-$${(parseFloat(p.monto) || 0).toFixed(2)}</div>
-      <button class="caja-item-del" aria-label="Opciones" onclick="eliminarPago('${p.id}')">⋯</button>
+      <button class="caja-item-del" aria-label="Opciones" onclick="opcionesPago('${p.id}')">⋯</button>
     </div>`).join('');
 
   cont.innerHTML = seccionPlegable('caja-pagos', 'Pagos', `$${sumaPagos(delMes).toFixed(2)}`, `
@@ -5418,6 +5423,10 @@ function agregarPago() {
     <div class="modal-field-label">Fecha</div>
     <input type="date" class="modal-field-input" id="pagoFecha" value="${fechaInicial}">
     <div id="pagoHintQuincena" style="font-size:12px; color:#999; margin-top:4px;"></div>
+    <div class="modal-field-label">Se pagó con</div>
+    <div class="caja-tipo-toggle" style="grid-template-columns: repeat(3, 1fr);" id="pagoDesdeGrupo">
+      ${Object.entries(ORIGENES_PAGO).map(([k, t]) => `<button type="button" class="caja-tipo-btn${k === 'efectivo' ? ' activo' : ''}" data-desde="${k}">${t}</button>`).join('')}
+    </div>
     <div class="modal-actions">
       <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Cancelar</button>
       <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">Guardar</button>
@@ -5425,8 +5434,15 @@ function agregarPago() {
   `);
 
   let categoria = 'empleados';
+  let desde = 'efectivo';
   let montoAutocompletado = false;
   const el = id => document.getElementById(id);
+  el('pagoDesdeGrupo').querySelectorAll('[data-desde]').forEach(b => {
+    b.onclick = () => {
+      desde = b.dataset.desde;
+      el('pagoDesdeGrupo').querySelectorAll('[data-desde]').forEach(x => x.classList.toggle('activo', x === b));
+    };
+  });
 
   const refrescar = () => {
     const fecha = el('pagoFecha').value;
@@ -5481,13 +5497,42 @@ function agregarPago() {
       categoria: categoria,
       concepto: concepto,
       monto: Math.round(monto * 100) / 100,
-      fecha: fecha
+      fecha: fecha,
+      desde: desde
     });
     guardarPagos();
     cerrarModal();
     refrescarPantallasPorPagos();
     mostrarToast('Pago agregado');
   };
+}
+
+// Opciones de un pago: cambiar con qué se pagó, o quitarlo
+function opcionesPago(id) {
+  const p = pagos.find(x => x.id === id);
+  if (!p) return;
+  _modalRender(`
+    <div class="modal-title">${escHTML(p.concepto)}</div>
+    <div class="modal-msg">$${(parseFloat(p.monto) || 0).toFixed(2)} · ${formatoFechaCaja(p.fecha)}</div>
+    <div class="modal-field-label">Se pagó con</div>
+    <div class="caja-tipo-toggle" style="grid-template-columns: repeat(3, 1fr);" id="opDesdeGrupo">
+      ${Object.entries(ORIGENES_PAGO).map(([k, t]) => `<button type="button" class="caja-tipo-btn${p.desde === k ? ' activo' : ''}" data-desde="${k}">${t}</button>`).join('')}
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-cancel" id="opQuitar" style="color:#f44336;">Quitar pago</button>
+      <button class="modal-btn modal-btn-primary" id="opListo">Listo</button>
+    </div>
+  `);
+  document.querySelectorAll('#opDesdeGrupo [data-desde]').forEach(b => {
+    b.onclick = () => {
+      p.desde = b.dataset.desde;
+      document.querySelectorAll('#opDesdeGrupo [data-desde]').forEach(x => x.classList.toggle('activo', x === b));
+      guardarPagos();
+      refrescarPantallasPorPagos();
+    };
+  });
+  document.getElementById('opListo').onclick = cerrarModal;
+  document.getElementById('opQuitar').onclick = () => { cerrarModal(); eliminarPago(id); };
 }
 
 async function eliminarPago(id) {
