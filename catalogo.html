@@ -189,6 +189,29 @@
     });
   }
 
+  // Cuenta una visita por teléfono por día. No guarda nada de quién lo ve.
+  // No cuenta los teléfonos del equipo (los que tienen Detailing Finances en este mismo sitio).
+  function hoyLocal() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function contarVisita(fs) {
+    try {
+      if (localStorage.getItem('andrade_servicios')) return; // teléfono del equipo
+      var dia = hoyLocal();
+      if (localStorage.getItem('andrade_catalogo_visto') === dia) return;
+      localStorage.setItem('andrade_catalogo_visto', dia);
+      var ref = fs.collection('andrade_publico').doc('visitas');
+      var mas1 = firebase.firestore.FieldValue.increment(1);
+      ref.update(new firebase.firestore.FieldPath('dias', dia), mas1, 'total', mas1, 'ultimoDia', dia).catch(function () {
+        // Primera visita de todas: el documento todavía no existe
+        var nuevo = { total: 1, ultimoDia: dia, dias: {} };
+        nuevo.dias[dia] = 1;
+        return ref.set(nuevo);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
   // Lo último que se vio en este teléfono, por si no hay internet
   var guardado = null;
   try { guardado = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (e) {}
@@ -204,6 +227,7 @@
       authDomain: "andrade-detailing.firebaseapp.com",
       projectId: "andrade-detailing"
     });
+    contarVisita(firebase.firestore());
     firebase.firestore().collection('andrade_publico').doc('catalogo').get().then(function (doc) {
       if (!doc.exists) { if (!guardado) pintar(null); return; }
       var d = doc.data();

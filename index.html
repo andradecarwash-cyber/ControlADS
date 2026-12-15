@@ -2261,6 +2261,12 @@ button.nomina-pagado { cursor: pointer; }
 .cc-botones .btn { margin: 0; }
 .cc-estado { font-size: 12px; color: #888; text-align: center; margin: 8px 0 4px; }
 .cc-estado.mal { color: #B3253D; }
+.cc-visitas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.cc-visitas:empty { display: none; }
+.cc-vis { background: #f6f6f8; border-radius: 10px; padding: 10px 6px; text-align: center; }
+.cc-vis b { display: block; font-size: 20px; color: #222; }
+.cc-vis span { font-size: 11px; color: #888; }
+.cc-vis-nota { grid-column: 1 / -1; font-size: 11px; color: #999; text-align: center; }
 .cc-cat { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #B3253D; margin: 16px 2px 6px; }
 .cc-fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 12px; background: #fff; border: 1px solid #eee; border-radius: 10px; margin-bottom: 6px; cursor: pointer; }
 .cc-fila.oculto { opacity: .5; }
@@ -2718,7 +2724,8 @@ body.modo-tablet .cli-fila { cursor: default; }
     </details>
 
     <details class="mas-seccion mas-libre" data-seccion="catalogo-clientes" id="grupoCatalogoClientes" style="display:none;">
-      <summary class="mas-titulo">Catálogo para clientes</summary>
+      <summary class="mas-titulo">Catálogo para clientes <span class="mas-dato" id="ccDatoVisitas"></span></summary>
+      <div class="cc-visitas" id="ccVisitas"></div>
       <div class="cc-link" id="ccLink">-</div>
       <div class="cc-botones">
         <button class="btn btn-primary" onclick="compartirCatalogoClientes()">Compartir link</button>
@@ -6241,9 +6248,49 @@ function precioCortoCliente(g) {
   return g.precios.map(p => (p.etiqueta ? p.etiqueta + ' ' : '') + '$' + p.precio).join(' · ');
 }
 
+// Visitas del link: el catálogo público suma 1 por teléfono por día en andrade_publico/visitas
+let ccVisitas = null;
+let ccListenerVisitas = null;
+function escucharVisitasCatalogo() {
+  if (ccListenerVisitas || !firebaseDisponible || !db || rolActual !== 'jefe') return;
+  ccListenerVisitas = db.collection('andrade_publico').doc('visitas').onSnapshot(doc => {
+    ccVisitas = doc.exists ? doc.data() : { total: 0, dias: {} };
+    renderVisitasCatalogo();
+  }, err => console.error('Error leyendo visitas del catálogo:', err));
+}
+function diaLocalISO(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function resumenVisitasCatalogo(v, ahora) {
+  const dias = (v && v.dias) || {};
+  const hoy = diaLocalISO(ahora);
+  const mes = hoy.slice(0, 7);
+  let semana = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - i);
+    semana += Number(dias[diaLocalISO(d)]) || 0;
+  }
+  let delMes = 0;
+  Object.keys(dias).forEach(k => { if (k.slice(0, 7) === mes) delMes += Number(dias[k]) || 0; });
+  return { hoy: Number(dias[hoy]) || 0, semana, mes: delMes, total: Number(v && v.total) || 0 };
+}
+function renderVisitasCatalogo() {
+  const caja = document.getElementById('ccVisitas');
+  const dato = document.getElementById('ccDatoVisitas');
+  if (!caja || !ccVisitas) return;
+  const r = resumenVisitasCatalogo(ccVisitas, new Date());
+  if (dato) dato.textContent = r.mes ? r.mes + ' vistas este mes' : '';
+  caja.innerHTML = `<div class="cc-vis"><b>${r.hoy}</b><span>Hoy</span></div>
+    <div class="cc-vis"><b>${r.semana}</b><span>Últimos 7 días</span></div>
+    <div class="cc-vis"><b>${r.mes}</b><span>Este mes</span></div>
+    <div class="cc-vis-nota">Cada teléfono cuenta una vez por día. No cuentan los teléfonos del equipo.</div>`;
+}
+
 function renderCatalogoClientes() {
   const lista = document.getElementById('ccLista');
   if (!lista) return;
+  escucharVisitasCatalogo();
+  renderVisitasCatalogo();
   const linkEl = document.getElementById('ccLink');
   if (linkEl) linkEl.textContent = linkCatalogoClientes();
   renderEstadoCatalogoClientes();
