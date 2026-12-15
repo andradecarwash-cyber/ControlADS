@@ -1851,6 +1851,7 @@ details.plegable:has(> #panelProyeccion:empty) { display: none; }
 .nomina-barra-fill { height: 100%; background: #B3253D; border-radius: 4px; }
 .nomina-barra-fill.completa { background: #2e7d32; }
 .nomina-barra-texto { font-size: 12px; color: #666; }
+.metodo-ant-pildora { border: none; background: rgba(255,255,255,0.25); color: #fff; border-radius: 10px; padding: 2px 8px; font-size: 11px; margin-left: 4px; cursor: pointer; }
 .nomina-personas { margin: 8px 0 6px; border-top: 1px solid #eee; }
 .nomina-persona { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid #f2f2f2; }
 .nomina-persona-nombre { font-size: 14px; font-weight: 600; }
@@ -2759,6 +2760,14 @@ body.modo-tablet .cli-fila { cursor: default; }
         </div>
         <div style="text-align:center; padding:12px; background:#fafafa; border-radius:10px; font-size:14px; color:#666;">
           Pendiente por cobrar: <strong id="anticipoPendientePreview" style="color:#B3253D;">$0.00</strong>
+        </div>
+        <div>
+          <div class="field-label">Se recibió con</div>
+          <div class="caja-tipo-toggle" style="grid-template-columns: repeat(3, 1fr); margin:0;" id="anticipoMetodoGrupo">
+            <button type="button" class="caja-tipo-btn activo" data-metodo="efectivo" onclick="elegirMetodoAnticipoForm(this)">Efectivo</button>
+            <button type="button" class="caja-tipo-btn" data-metodo="transferencia" onclick="elegirMetodoAnticipoForm(this)">Transferencia</button>
+            <button type="button" class="caja-tipo-btn" data-metodo="tarjeta" onclick="elegirMetodoAnticipoForm(this)">Tarjeta</button>
+          </div>
         </div>
         <div>
           <div class="field-label">Fecha del Servicio (opcional)</div>
@@ -4366,7 +4375,7 @@ function descargarReporteCSV() {
     .forEach(a => {
       const fecha = a.fechaServicio || a.fechaAnticipo;
       const f = new Date(fecha + 'T00:00:00');
-      const detalle = `Total $${(a.montoTotal || 0).toFixed(2)} - Pendiente $${(a.montoPendiente || 0).toFixed(2)} - ${a.estado === 'pendiente' ? 'Pendiente de cobro' : 'Cobrado'}`;
+      const detalle = `Total $${(a.montoTotal || 0).toFixed(2)} - Pendiente $${(a.montoPendiente || 0).toFixed(2)} - ${a.estado === 'pendiente' ? 'Pendiente de cobro' : 'Cobrado'}${METODOS_ANTICIPO[a.recibidoCon] ? ' - Anticipo en ' + METODOS_ANTICIPO[a.recibidoCon].toLowerCase() : ''}${METODOS_ANTICIPO[a.cobradoCon] ? ' - Resto en ' + METODOS_ANTICIPO[a.cobradoCon].toLowerCase() : ''}`;
       filas.push([fecha, MESES[f.getMonth()], getQuincena(f.getDate()), 'Anticipo de cliente',
         [a.cliente, a.servicio].filter(Boolean).join(' - '), '', detalle, '', a.montoAnticipo || 0]);
     });
@@ -5803,6 +5812,53 @@ function calcularPendienteForm() {
   document.getElementById('anticipoPendientePreview').textContent = `$${pendiente.toFixed(2)}`;
 }
 
+// Cómo se recibió el dinero de un anticipo (y del resto cuando se cobra)
+const METODOS_ANTICIPO = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta' };
+let metodoAnticipoForm = 'efectivo';
+
+function elegirMetodoAnticipoForm(btn) {
+  metodoAnticipoForm = btn.dataset.metodo;
+  document.querySelectorAll('#anticipoMetodoGrupo [data-metodo]').forEach(b => b.classList.toggle('activo', b === btn));
+}
+
+// Ventana para elegir el método; devuelve la clave elegida o null si cancela
+function elegirMetodoAnticipo(titulo, mensaje, actual, textoOk) {
+  return new Promise(resolve => {
+    _modalRender(`
+      <div class="modal-title">${titulo}</div>
+      ${mensaje ? `<div class="modal-msg">${mensaje}</div>` : ''}
+      <div class="caja-tipo-toggle" style="grid-template-columns: repeat(3, 1fr);" id="metodoAntGrupo">
+        ${Object.entries(METODOS_ANTICIPO).map(([k, t]) => `<button type="button" class="caja-tipo-btn${k === actual ? ' activo' : ''}" data-metodo="${k}">${t}</button>`).join('')}
+      </div>
+      <div class="modal-actions">
+        <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Cancelar</button>
+        <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">${textoOk}</button>
+      </div>
+    `);
+    let elegido = actual;
+    document.querySelectorAll('#metodoAntGrupo [data-metodo]').forEach(b => {
+      b.onclick = () => {
+        elegido = b.dataset.metodo;
+        document.querySelectorAll('#metodoAntGrupo [data-metodo]').forEach(x => x.classList.toggle('activo', x === b));
+      };
+    });
+    document.getElementById('modalBtnCancelar').onclick = () => { cerrarModal(); resolve(null); };
+    document.getElementById('modalBtnConfirmar').onclick = () => { cerrarModal(); resolve(elegido || 'efectivo'); };
+  });
+}
+
+// Cambiar después cómo se recibió el anticipo (campo 'recibidoCon') o el resto ('cobradoCon')
+async function cambiarMetodoAnticipo(id, campo) {
+  const a = anticipos.find(x => String(x.id) === String(id));
+  if (!a) return;
+  const titulo = campo === 'cobradoCon' ? 'El resto se cobró con' : 'El anticipo se recibió con';
+  const metodo = await elegirMetodoAnticipo(titulo, escHTML(a.cliente), a[campo] || 'efectivo', 'Guardar');
+  if (!metodo) return;
+  a[campo] = metodo;
+  guardarAnticipos();
+  renderAnticipos();
+}
+
 function agregarAnticipo() {
   const cliente = document.getElementById('anticipoCliente').value.trim();
   const telefono = document.getElementById('anticipoTelefono').value.trim();
@@ -5836,6 +5892,7 @@ function agregarAnticipo() {
     montoPendiente,
     fechaAnticipo: new Date().toISOString().split('T')[0],
     fechaServicio: fechaServicio || '',
+    recibidoCon: metodoAnticipoForm,
     estado: montoPendiente > 0 ? 'pendiente' : 'completado'
   });
   
@@ -5849,17 +5906,21 @@ function agregarAnticipo() {
   document.getElementById('anticipoRecibido').value = '';
   document.getElementById('anticipoFecha').value = '';
   document.getElementById('anticipoPendientePreview').textContent = '$0.00';
+  const btnEfectivo = document.querySelector('#anticipoMetodoGrupo [data-metodo="efectivo"]');
+  if (btnEfectivo) elegirMetodoAnticipoForm(btnEfectivo);
   
   renderAnticipos();
 }
 
 async function marcarCobrado(id) {
-  const a = anticipos.find(a => a.id === id);
+  const a = anticipos.find(a => String(a.id) === String(id));
   if (!a) return;
-  
-  const ok = await modalConfirmar('¿Marcar como cobrado?', `El pendiente de ${escHTML(a.cliente)} ($${a.montoPendiente.toFixed(2)}).`, 'Cobrado');
-  if (!ok) return;
-  
+
+  const metodo = await elegirMetodoAnticipo('¿Marcar como cobrado?', `El pendiente de ${escHTML(a.cliente)} ($${a.montoPendiente.toFixed(2)}). ¿Con qué te pagó?`, a.recibidoCon || 'efectivo', 'Cobrado');
+  if (!metodo) return;
+
+  a.cobradoCon = metodo;
+  a.cobradoResto = a.montoPendiente;
   a.estado = 'completado';
   a.montoPendiente = 0;
   guardarAnticipos();
@@ -5867,13 +5928,13 @@ async function marcarCobrado(id) {
 }
 
 async function eliminarAnticipo(id) {
-  const a = anticipos.find(a => a.id === id);
+  const a = anticipos.find(a => String(a.id) === String(id));
   if (!a) return;
   
   const ok = await modalConfirmar('¿Eliminar registro?', `Se eliminará el anticipo de ${escHTML(a.cliente)}.`, 'Eliminar', true);
   if (!ok) return;
   
-  anticipos = anticipos.filter(a => a.id !== id);
+  anticipos = anticipos.filter(x => String(x.id) !== String(a.id));
   guardarAnticipos();
   renderAnticipos();
 }
@@ -5884,6 +5945,12 @@ function anticipoPerteneceAMes(a, anio, mes) {
   if (!fechaRef) return false;
   const d = new Date(fechaRef + 'T00:00:00');
   return d.getFullYear() === anio && d.getMonth() === mes;
+}
+
+// Pastilla tocable con el método; los anticipos viejos sin dato muestran "¿cómo?"
+function pildoraMetodoAnticipo(a, campo) {
+  const texto = METODOS_ANTICIPO[a[campo]] || '¿cómo?';
+  return `<button type="button" class="metodo-ant-pildora" onclick="cambiarMetodoAnticipo('${a.id}', '${campo}')">${texto} ▾</button>`;
 }
 
 function renderAnticipos() {
@@ -5923,12 +5990,13 @@ function renderAnticipos() {
       ${a.telefono ? `<div class="payroll-row" style="border-color: rgba(255,255,255,0.3);"><span>Teléfono</span><span><a href="tel:${a.telefono}" style="color:white; text-decoration:underline;">${a.telefono}</a></span></div>` : ''}
       ${a.servicio ? `<div class="payroll-row" style="border-color: rgba(255,255,255,0.3);"><span>Servicio</span><span>${a.servicio}</span></div>` : ''}
       <div class="payroll-row" style="border-color: rgba(255,255,255,0.3);"><span>Total</span><span>$${a.montoTotal.toFixed(2)}</span></div>
-      <div class="payroll-row" style="border-color: rgba(255,255,255,0.3);"><span>Anticipo recibido</span><span>$${a.montoAnticipo.toFixed(2)}</span></div>
+      <div class="payroll-row" style="border-color: rgba(255,255,255,0.3);"><span>Anticipo recibido ${pildoraMetodoAnticipo(a, 'recibidoCon')}</span><span>$${a.montoAnticipo.toFixed(2)}</span></div>
+      ${a.estado === 'completado' && a.cobradoCon ? `<div class="payroll-row" style="border-color: rgba(255,255,255,0.3);"><span>Resto cobrado ${pildoraMetodoAnticipo(a, 'cobradoCon')}</span><span>$${(parseFloat(a.cobradoResto) || 0).toFixed(2)}</span></div>` : ''}
       <div class="payroll-row total" style="border-color: rgba(255,255,255,0.3);"><span>Pendiente</span><span>$${a.montoPendiente.toFixed(2)}</span></div>
       <div class="payroll-row" style="border-color: rgba(255,255,255,0.3); font-size:11px; opacity:0.8;"><span>${a.fechaServicio ? 'Servicio: ' + a.fechaServicio : 'Registrado: ' + a.fechaAnticipo}</span><span></span></div>
       <div style="display:flex; gap:8px; margin-top:10px;">
-        ${a.estado === 'pendiente' ? `<button class="btn" style="background:white; color:#333; margin:0; flex:1; padding:10px; font-size:13px;" onclick="marcarCobrado(${a.id})">Marcar Cobrado</button>` : ''}
-        <button class="btn" style="background:rgba(0,0,0,0.2); color:white; margin:0; flex:${a.estado === 'pendiente' ? '0 0 78px' : '1'}; padding:10px; font-size:11px;" onclick="eliminarAnticipo(${a.id})">Eliminar</button>
+        ${a.estado === 'pendiente' ? `<button class="btn" style="background:white; color:#333; margin:0; flex:1; padding:10px; font-size:13px;" onclick="marcarCobrado('${a.id}')">Marcar Cobrado</button>` : ''}
+        <button class="btn" style="background:rgba(0,0,0,0.2); color:white; margin:0; flex:${a.estado === 'pendiente' ? '0 0 78px' : '1'}; padding:10px; font-size:11px;" onclick="eliminarAnticipo('${a.id}')">Eliminar</button>
       </div>
     </div>
   `).join('');
