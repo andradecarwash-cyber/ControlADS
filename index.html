@@ -6148,9 +6148,16 @@ function cargarParaClientesLocal() {
 }
 
 // "Pulido Deluxe (Sedán)" -> { base: "Pulido Deluxe", variante: "Sedán" }
+// Servicios con nombre propio que en el catálogo para clientes van como una fila más de otro servicio
+const ALIAS_CATALOGO_CLIENTES = [
+  { patron: /^tapicer[ií]a\s+camioneta\s+3\s+filas$/i, base: 'Limpieza de Tapicería', variante: 'Camioneta 3 filas' }
+];
 function baseYVarianteServicio(nombre) {
-  const m = String(nombre || '').match(/^(.*?)\s*\(([^()]+)\)\s*$/);
-  return m ? { base: m[1].trim(), variante: m[2].trim() } : { base: String(nombre || '').trim(), variante: '' };
+  const limpio = String(nombre || '').trim();
+  const alias = ALIAS_CATALOGO_CLIENTES.find(a => a.patron.test(limpio));
+  if (alias) return { base: alias.base, variante: alias.variante };
+  const m = limpio.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+  return m ? { base: m[1].trim(), variante: m[2].trim() } : { base: limpio, variante: '' };
 }
 function detalleCliente(base) {
   const propio = (paraClientes.grupos || {})[base];
