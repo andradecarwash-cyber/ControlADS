@@ -45,6 +45,8 @@
   .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;background:var(--red);color:#fff;border-radius:999px;padding:2px 9px;margin-bottom:6px}
   .price{font-size:24px;font-weight:800;color:var(--red);white-space:nowrap;text-align:right}
   .time{color:var(--muted);font-size:13px;margin-top:2px}
+  .resumen{font-size:14px;color:var(--body);margin-top:8px}
+  .cat-intro{font-size:14px;color:var(--body);background:var(--card);border-left:3px solid var(--red);padding:8px 12px;margin:4px 0 14px;border-radius:0 8px 8px 0}
   .tiers{margin-top:10px;display:grid;gap:6px}
   .tier{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-top:1px dashed var(--line);padding-top:6px}
   ul{list-style:none;margin-top:12px;display:grid;gap:5px}
@@ -122,6 +124,7 @@
     html += '<div class="top"><div>' + (g.destacado ? '<div class="tag">Recomendado</div>' : '') +
       '<div class="name">' + esc(g.nombre) + '</div>' + (g.tiempo ? '<div class="time">' + esc(g.tiempo) + '</div>' : '') + '</div>' +
       (precios.length ? '<div class="price">' + (variosPrecios ? 'desde ' : '') + dinero(minimo) + '</div>' : '') + '</div>';
+    if (g.resumen) html += '<p class="resumen">' + esc(g.resumen) + '</p>';
     if (variosPrecios) {
       html += '<div class="tiers">' + precios.map(function (p) {
         return '<div class="tier"><span>' + esc(String(p.etiqueta || '').replace(/\//g, ' / ')) + '</span><b>' + dinero(p.precio) + '</b></div>';
@@ -150,11 +153,14 @@
       if (!porCategoria[c]) { porCategoria[c] = []; categorias.push(c); }
       porCategoria[c].push(g);
     });
+    var intros = {};
+    ((datos && datos.categorias) || []).forEach(function (c) { if (c && c.nombre && c.intro) intros[c.nombre] = c.intro; });
     var html = '<p class="hint">Tocá una categoría para ver sus servicios y precios.</p>';
     categorias.forEach(function (c) {
       var lista = porCategoria[c];
       html += '<details class="cat"><summary><span class="cat-t">' + esc(c) + '<small>' + lista.length +
         (lista.length === 1 ? ' servicio' : ' servicios') + '</small></span>' + chev + '</summary><div class="cat-body">' +
+        (intros[c] ? '<p class="cat-intro">' + esc(intros[c]) + '</p>' : '') +
         lista.map(function (g) { return tarjeta(g, info); }).join('') + '</div></details>';
     });
 
@@ -231,7 +237,7 @@
     firebase.firestore().collection('andrade_publico').doc('catalogo').get().then(function (doc) {
       if (!doc.exists) { if (!guardado) pintar(null); return; }
       var d = doc.data();
-      var datos = { grupos: d.grupos || [], info: d.info || {} };
+      var datos = { grupos: d.grupos || [], info: d.info || {}, categorias: d.categorias || [] };
       try { localStorage.setItem(CACHE, JSON.stringify(datos)); } catch (e) {}
       pintar(datos);
     }).catch(sinConexion);
