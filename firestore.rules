@@ -4,6 +4,7 @@
 // La tablet (rol "tablet") solo registra ventas y agrega productos o equipo nuevos al inventario:
 // no ve caja, días, clientes ni nómina, y no puede borrar ni cambiar nada que ya exista,
 // salvo anular una venta suya en los primeros 10 minutos.
+// El catálogo para clientes (andrade_publico/catalogo) es lo único que se puede leer sin cuenta.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -73,6 +74,12 @@ service cloud.firestore {
     match /andrade_config/catalogos {
       allow read: if miembro();
       allow write: if personal();
+    }
+    // Catálogo para clientes: lo ve cualquiera con el link (catalogo.html). Solo el jefe lo cambia.
+    // Tiene solo servicios, precios, qué incluye y datos de contacto.
+    match /andrade_publico/catalogo {
+      allow read: if true;
+      allow write: if jefe();
     }
     match /andrade_config/migracion {
       allow read: if miembro();

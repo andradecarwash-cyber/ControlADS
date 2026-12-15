@@ -2252,6 +2252,22 @@ button.nomina-pagado { cursor: pointer; }
   resize: vertical;
 }
 .modal-textarea-corta:focus { outline: none; border-color: #B3253D; }
+.modal-textarea-corta + .modal-field-label, .modal-check + .modal-field-label { margin-top: 10px; }
+.modal-check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #333; padding: 10px 2px; }
+.modal-check input { width: 20px; height: 20px; accent-color: #B3253D; }
+/* Catálogo para clientes (Más) */
+.cc-link { font-size: 12px; color: #666; background: #f6f6f8; border-radius: 10px; padding: 10px 12px; word-break: break-all; margin-bottom: 10px; }
+.cc-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cc-botones .btn { margin: 0; }
+.cc-estado { font-size: 12px; color: #888; text-align: center; margin: 8px 0 4px; }
+.cc-estado.mal { color: #B3253D; }
+.cc-cat { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #B3253D; margin: 16px 2px 6px; }
+.cc-fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 12px; background: #fff; border: 1px solid #eee; border-radius: 10px; margin-bottom: 6px; cursor: pointer; }
+.cc-fila.oculto { opacity: .5; }
+.cc-nombre { font-size: 14px; font-weight: 600; color: #222; }
+.cc-sub { font-size: 12px; color: #888; margin-top: 1px; }
+.cc-marca { font-size: 11px; font-weight: 600; color: #888; background: #f1f1f3; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.cc-marca.rojo { color: #fff; background: #B3253D; }
 .cli-resultados { margin-top: 6px; }
 .cli-resultado {
   display: block;
@@ -2699,6 +2715,19 @@ body.modo-tablet .cli-fila { cursor: default; }
         <div id="listaEquipo"></div>
         <button class="btn btn-secondary" onclick="agregarMiembroEquipo()">Dar acceso a alguien</button>
       </div>
+    </details>
+
+    <details class="mas-seccion mas-libre" data-seccion="catalogo-clientes" id="grupoCatalogoClientes" style="display:none;">
+      <summary class="mas-titulo">Catálogo para clientes</summary>
+      <div class="cc-link" id="ccLink">-</div>
+      <div class="cc-botones">
+        <button class="btn btn-primary" onclick="compartirCatalogoClientes()">Compartir link</button>
+        <button class="btn btn-secondary" onclick="verCatalogoClientes()">Ver como cliente</button>
+      </div>
+      <div class="cc-estado" id="ccEstado"></div>
+      <div id="ccLista"></div>
+      <button class="btn btn-secondary" onclick="editarInfoClientes()">Horario, WhatsApp e información</button>
+      <div class="hint">Los precios son los de Ventas › Editar catálogo. Aquí cambias lo que ve el cliente: qué incluye cada servicio, el tiempo y si se muestra.</div>
     </details>
 
     <details class="mas-seccion mas-libre" data-seccion="nomina">
@@ -6059,6 +6088,256 @@ function migrarCatalogoOficialNov2026() {
 }
 
 // VENTAS DEL DÍA - registro rápido de servicios
+// ---------- CATÁLOGO PARA CLIENTES ----------
+// Los precios salen del catálogo de Ventas. Aquí se guarda solo lo que ve el cliente
+// (qué incluye, tiempo, nota, recomendado, oculto) en andrade_config/catalogos.paraClientes.
+// Una copia limpia, sin nada privado, se publica en andrade_publico/catalogo para catalogo.html.
+let paraClientes = { grupos: {}, info: null };
+let ccGruposVista = [];
+let ccEstadoPublicado = null; // null = sin intentar, true = publicado, false = falló
+
+// Lo que trae el catálogo de servicios de Juan (nov. 2026), por nombre de servicio sin el tamaño
+const DETALLES_CLIENTES_BASE = {
+  'Tratamiento Cerámico Deluxe': { tiempo: '4 días aprox.', incluye: ['Full detallado exterior', 'Detallado Basic interior', 'Corrección completa de pintura', 'Aplicación de cerámico con protección de hasta 3 años'] },
+  'Tratamiento Cerámico Basic': { tiempo: '2 días aprox.', incluye: ['Descontaminación química y mecánica', 'Corrección completa de pintura', 'Aplicación de cerámico', 'Protección de pintura hasta 1 año'] },
+  'Pulido Deluxe': { tiempo: '1 a 2 días aprox.', incluye: ['Descontaminación mecánica', 'Pulido y abrillantado', "Sellador cerámico CMX Mother's", 'Protección de pintura hasta 6 meses'] },
+  'Pulido Basic': { tiempo: '1 día aprox.', incluye: ['Pulido de un solo paso con producto 3 en 1', 'Limpia, abrillanta y protege en una sola aplicación', 'Devuelve el brillo y disimula marcas leves'], nota: 'Ideal para pintura opaca sin rayones marcados. Para corregir rayones, elegí Pulido Deluxe o un Tratamiento Cerámico.' },
+  'Limpieza de Tapicería': { tiempo: '8 horas aprox.', incluye: ['Limpieza profunda con vapor y extracción de asientos, alfombras, techo, puertas y cinturones', 'Full detallado interior'] },
+  'Detallado Premium': { tiempo: '3 horas aprox.', incluye: ['Lavado exterior completo', 'Detallado de rines y tolvas', "Sellador CMX Mother's (protección cerámica)", 'Protección de pintura hasta 6 meses', 'Abrillantado de llantas', 'Tornador en interior', 'Aspirado completo', 'Detallado de tablero, consola y puertas', 'Abrillantado de plásticos exteriores', 'Limpieza de vidrios interior y exterior'] },
+  'Detallado Deluxe': { tiempo: '2 horas aprox.', destacado: true, incluye: ['Lavado exterior', 'Detallado de rines', "Hybrid Ceramic Liquid Wax Meguiar's", 'Protección de pintura hasta 3 meses', 'Abrillantado de llantas', 'Tornador en interior', 'Aspirado', 'Limpieza de tablero y consola', 'Limpieza de puertas y molduras', 'Acondicionador de plásticos interiores', 'Limpieza de vidrios interior y exterior'] },
+  'Detallado Basic': { tiempo: '1 hora aprox.', incluye: ['Lavado exterior', 'Detallado de rines (cara frontal)', 'Siliconado de llantas', 'Aspirado completo', 'Limpieza de tablero y consola', 'Limpieza de puertas', 'Limpieza de vidrios interior y exterior', "Encerado (Hard Wax Flamingo o Cleaner Wax Meguiar's)", 'Protección de pintura hasta 1 mes'] },
+  'Moto Premium': { incluye: ['Prelavado con desengrasante en motor, cadena, rines y basculante', 'Lavado con espuma activa y lavado manual por zonas', 'Limpieza profunda de cadena con cepillo y desengrasante', 'Detallado de rines', 'Desmanchado de tubo de escape', 'Secado con aire comprimido', 'Lubricación de cadena', 'Limpieza de tablero, manubrio, puños y mandos', 'Abrillantado de pintura 3 en 1 (one step)', 'Limpieza y acondicionado de asiento', 'Abrillantador en plásticos y carenados', 'Acondicionador de plásticos y llantas', 'Pulido de cromados', 'Abrillantado de foco, stop y vías', 'Abrillantador en motor'] },
+  'Moto Deluxe': { incluye: ['Prelavado con desengrasante en motor, cadena, rines y basculante', 'Lavado con espuma activa y lavado manual por zonas', 'Limpieza profunda de cadena con cepillo y desengrasante', 'Detallado de rines', 'Secado con aire comprimido', 'Lubricación de cadena', 'Limpieza de tablero, manubrio, puños y mandos', 'Limpieza y acondicionado de asiento', 'Abrillantador en plásticos y carenados', 'Acondicionador de plásticos y llantas', 'Abrillantado de cromados', "Hybrid Ceramic Liquid Wax Meguiar's"] },
+  'Moto Basic': { incluye: ['Prelavado con desengrasante en motor, cadena, rines y basculante', 'Lavado con espuma activa y lavado manual por zonas', 'Limpieza de rines', 'Secado con aire comprimido', 'Limpieza y acondicionado de asiento', 'Abrillantador en plásticos y carenados', 'Silicona en llantas', 'Hard Wax Flamingo en tanque y carenados'] },
+  'Mantenimiento Premium': { tiempo: '3 horas aprox.', incluye: ['Lavado exterior con shampoo reset', 'Detallado de rines y tolvas', 'Reload: refuerzo para la capa cerámica', 'Abrillantado de llantas', 'Tornador en interior', 'Aspirado completo', 'Detallado de tablero, consola y puertas', 'Abrillantado de plásticos exteriores', 'Limpieza de vidrios interior y exterior'], nota: 'Para vehículos con tratamiento cerámico.' },
+  'Mantenimiento Deluxe': { tiempo: '2 horas aprox.', incluye: ['Lavado exterior con shampoo pH neutro', 'Detallado de rines', 'Quick detailer', 'Abrillantado de llantas', 'Tornador en interior', 'Aspirado', 'Limpieza de tablero y consola', 'Limpieza de puertas y molduras', 'Acondicionador de plásticos interiores', 'Limpieza de vidrios interior y exterior'], nota: 'Para vehículos con tratamiento cerámico.' },
+  'Mantenimiento Basic': { tiempo: '1 hora aprox.', incluye: ['Lavado exterior con shampoo pH neutro', 'Detallado de rines (cara frontal)', 'Siliconado de llantas', 'Aspirado completo', 'Limpieza de tablero y consola', 'Limpieza de puertas', 'Limpieza de vidrios interior y exterior'], nota: 'Para vehículos con tratamiento cerámico.' },
+  'Desmanchado de Vidrios': { tiempo: '4 horas aprox.', incluye: ['Eliminación de gota seca', 'Eliminación de sarro'] },
+  'Desmanchado + Cerámico de Vidrios': { tiempo: '4 horas aprox.', incluye: ['Eliminación de gota seca', 'Eliminación de sarro', 'Cerámico de vidrios: protección de 2 años'] },
+  'Detallado de Motor': { tiempo: '1 hora aprox.', incluye: ['Desengrasante', 'Tallado con espuma', 'Lavado a baja presión', 'Secado con aire comprimido', 'Acondicionador de plásticos'] },
+  'Lavado de Chasis': { tiempo: '1 hora aprox.', incluye: ['Desengrasante', 'Espuma activa', 'Lavado con agua a presión'] },
+  'Restauración de Faros': { tiempo: '1 hora aprox.', incluye: ['Descontaminación química', 'Pulido y abrillantado', "Sellado con CMX de Mother's: protección 6 meses"] }
+};
+const INFO_CLIENTES_BASE = {
+  whatsapp: '+503 6936-5876',
+  web: 'andradedetailingstudio.com',
+  horario: 'Lunes a Sábado: 8:00 AM – 5:00 PM. Domingo: cerrado.',
+  direccion: 'Cerro de Arena, Ciudad Barrios · Zona Norte, San Miguel',
+  avisos: [
+    'Los precios aplican para sedán, pickup y camioneta. Para vehículos más grandes, consultanos.',
+    'Los tiempos son aproximados y dependen del estado del vehículo.',
+    'Apartá tu cita con un anticipo que se descuenta del total: 25% en detallados, motor, chasis y faros; 50% en cerámico, pulido, tapicería y desmanchado de vidrios.',
+    'Cancelaciones con 12 horas de anticipación vía WhatsApp.',
+    'Recogemos y entregamos tu vehículo en la zona céntrica de Ciudad Barrios. El costo varía según la distancia.',
+    'Programa de puntos: por cada $1 gastado ganás 10 puntos para canjear por servicios y premios.'
+  ]
+};
+
+function cargarParaClientesLocal() {
+  try {
+    const g = JSON.parse(localStorage.getItem('andrade_para_clientes') || 'null');
+    if (g) paraClientes = Object.assign({ grupos: {}, info: null }, g);
+  } catch (e) {}
+}
+
+// "Pulido Deluxe (Sedán)" -> { base: "Pulido Deluxe", variante: "Sedán" }
+function baseYVarianteServicio(nombre) {
+  const m = String(nombre || '').match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+  return m ? { base: m[1].trim(), variante: m[2].trim() } : { base: String(nombre || '').trim(), variante: '' };
+}
+function detalleCliente(base) {
+  const propio = (paraClientes.grupos || {})[base];
+  return propio || DETALLES_CLIENTES_BASE[base] || {};
+}
+function infoClientes() {
+  return Object.assign({}, INFO_CLIENTES_BASE, paraClientes.info || {});
+}
+
+// Agrupa las variantes de tamaño de un mismo servicio en una sola tarjeta
+function gruposCatalogoClientes(incluirOcultos) {
+  const grupos = [];
+  const porClave = {};
+  catalogoServicios.forEach(s => {
+    const { base, variante } = baseYVarianteServicio(s.nombre);
+    if (!base) return;
+    const categoria = s.categoria || 'Otros';
+    const clave = categoria + '|' + base;
+    let g = porClave[clave];
+    if (!g) { g = porClave[clave] = { categoria, nombre: base, precios: [] }; grupos.push(g); }
+    g.precios.push({ etiqueta: variante, precio: Number(s.precio) || 0 });
+  });
+  return grupos.map(g => {
+    const d = detalleCliente(g.nombre);
+    return {
+      categoria: g.categoria,
+      nombre: g.nombre,
+      precios: g.precios,
+      tiempo: d.tiempo || '',
+      incluye: (d.incluye || []).filter(Boolean),
+      nota: d.nota || '',
+      destacado: !!d.destacado,
+      oculto: !!d.oculto
+    };
+  }).filter(g => incluirOcultos || !g.oculto);
+}
+
+// Solo lo que puede ver cualquiera: nombres, precios, qué incluye y datos de contacto
+function datosCatalogoPublico() {
+  const info = infoClientes();
+  return {
+    grupos: gruposCatalogoClientes(false).map(g => ({
+      categoria: g.categoria, nombre: g.nombre, precios: g.precios,
+      tiempo: g.tiempo, incluye: g.incluye, nota: g.nota, destacado: g.destacado
+    })),
+    info: {
+      whatsapp: info.whatsapp || '', web: info.web || '', horario: info.horario || '',
+      direccion: info.direccion || '', avisos: (info.avisos || []).filter(Boolean)
+    }
+  };
+}
+
+// Publica la copia para clientes si cambió. Solo el jefe.
+function publicarCatalogoClientes(forzar) {
+  if (!firebaseDisponible || !db || rolActual !== 'jefe') return Promise.resolve(false);
+  const datos = datosCatalogoPublico();
+  if (!datos.grupos.length) return Promise.resolve(false);
+  const texto = JSON.stringify(datos);
+  if (!forzar && localStorage.getItem('andrade_catalogo_publicado') === texto) {
+    ccEstadoPublicado = true;
+    renderEstadoCatalogoClientes();
+    return Promise.resolve(true);
+  }
+  return db.collection('andrade_publico').doc('catalogo')
+    .set(Object.assign({}, datos, { actualizado: firebase.firestore.FieldValue.serverTimestamp() }))
+    .then(() => {
+      localStorage.setItem('andrade_catalogo_publicado', texto);
+      ccEstadoPublicado = true;
+      renderEstadoCatalogoClientes();
+      return true;
+    })
+    .catch(err => {
+      console.error('Error publicando catálogo para clientes:', err);
+      ccEstadoPublicado = false;
+      renderEstadoCatalogoClientes();
+      return false;
+    });
+}
+
+function linkCatalogoClientes() {
+  const base = location.href.split('#')[0].split('?')[0];
+  try { return new URL('catalogo.html', base).href; } catch (e) { return 'catalogo.html'; }
+}
+
+function renderEstadoCatalogoClientes() {
+  const el = document.getElementById('ccEstado');
+  if (!el) return;
+  el.classList.toggle('mal', ccEstadoPublicado === false);
+  el.textContent = ccEstadoPublicado === true ? 'El link ya muestra estos cambios'
+    : ccEstadoPublicado === false ? 'No se pudo actualizar el link. Revisa tu conexión.'
+    : '';
+}
+
+function precioCortoCliente(g) {
+  return g.precios.map(p => (p.etiqueta ? p.etiqueta + ' ' : '') + '$' + p.precio).join(' · ');
+}
+
+function renderCatalogoClientes() {
+  const lista = document.getElementById('ccLista');
+  if (!lista) return;
+  const linkEl = document.getElementById('ccLink');
+  if (linkEl) linkEl.textContent = linkCatalogoClientes();
+  renderEstadoCatalogoClientes();
+  ccGruposVista = gruposCatalogoClientes(true);
+  let catActual = null;
+  lista.innerHTML = ccGruposVista.map((g, i) => {
+    let html = '';
+    if (g.categoria !== catActual) { catActual = g.categoria; html += `<div class="cc-cat">${escHTML(g.categoria)}</div>`; }
+    const marca = g.oculto ? '<span class="cc-marca">Oculto</span>'
+      : g.destacado ? '<span class="cc-marca rojo">Recomendado</span>'
+      : !g.incluye.length ? '<span class="cc-marca">Sin detalles</span>' : '';
+    return html + `<div class="cc-fila${g.oculto ? ' oculto' : ''}" onclick="editarDetalleCliente(${i})">
+      <div><div class="cc-nombre">${escHTML(g.nombre)}</div><div class="cc-sub">${escHTML(precioCortoCliente(g))}</div></div>${marca}</div>`;
+  }).join('');
+}
+
+function guardarParaClientes() {
+  localStorage.setItem('andrade_para_clientes', JSON.stringify(paraClientes));
+  renderCatalogoClientes();
+  if (!firebaseDisponible || !db || rolActual !== 'jefe') { publicarCatalogoClientes(); return; }
+  // Al guardar, el listener del catálogo vuelve a publicar la copia para clientes
+  refCatalogos().set({ paraClientes }, { merge: true })
+    .catch(err => { console.error('Error guardando catálogo para clientes:', err); mostrarToast('No se pudo guardar. Revisa tu conexión.', 'error'); });
+}
+
+async function editarDetalleCliente(i) {
+  if (rolActual !== 'jefe') return;
+  const g = ccGruposVista[i];
+  if (!g) return;
+  const r = await modalFormulario(escHTML(g.nombre), [
+    { id: 'precios', tipo: 'info', valor: escHTML(precioCortoCliente(g)) + '<br><span style="font-size:12px;color:#999;">El precio se cambia en Ventas › Editar catálogo.</span>' },
+    { id: 'incluye', tipo: 'textarea', label: 'Qué incluye (uno por línea)', valor: g.incluye.join('\n'), sinFoco: true },
+    { id: 'tiempo', label: 'Tiempo', valor: escHTML(g.tiempo), placeholder: 'Ej. 2 horas aprox.' },
+    { id: 'nota', label: 'Nota (opcional)', valor: escHTML(g.nota), placeholder: 'Ej. Ideal para pintura opaca' },
+    { id: 'destacado', tipo: 'checkbox', label: 'Marcar como recomendado', valor: g.destacado },
+    { id: 'mostrar', tipo: 'checkbox', label: 'Mostrar a los clientes', valor: !g.oculto }
+  ], 'Guardar');
+  if (!r) return;
+  paraClientes.grupos = paraClientes.grupos || {};
+  paraClientes.grupos[g.nombre] = {
+    incluye: String(r.incluye || '').split('\n').map(x => x.trim()).filter(Boolean),
+    tiempo: String(r.tiempo || '').trim(),
+    nota: String(r.nota || '').trim(),
+    destacado: !!r.destacado,
+    oculto: !r.mostrar
+  };
+  guardarParaClientes();
+  mostrarToast(r.mostrar ? 'Guardado' : 'Guardado. Ya no se muestra a los clientes');
+}
+
+async function editarInfoClientes() {
+  if (rolActual !== 'jefe') return;
+  const info = infoClientes();
+  const r = await modalFormulario('Información para clientes', [
+    { id: 'whatsapp', label: 'WhatsApp', tipo: 'tel', valor: escHTML(info.whatsapp), sinFoco: true },
+    { id: 'horario', label: 'Horario', valor: escHTML(info.horario) },
+    { id: 'direccion', label: 'Dirección', valor: escHTML(info.direccion) },
+    { id: 'web', label: 'Página web', valor: escHTML(info.web) },
+    { id: 'avisos', tipo: 'textarea', label: 'Información importante (una por línea)', valor: (info.avisos || []).join('\n') }
+  ], 'Guardar');
+  if (!r) return;
+  paraClientes.info = {
+    whatsapp: String(r.whatsapp || '').trim(),
+    horario: String(r.horario || '').trim(),
+    direccion: String(r.direccion || '').trim(),
+    web: String(r.web || '').trim(),
+    avisos: String(r.avisos || '').split('\n').map(x => x.trim()).filter(Boolean)
+  };
+  guardarParaClientes();
+  mostrarToast('Guardado');
+}
+
+function verCatalogoClientes() {
+  publicarCatalogoClientes();
+  window.open(linkCatalogoClientes(), '_blank');
+}
+
+async function compartirCatalogoClientes() {
+  await publicarCatalogoClientes();
+  const url = linkCatalogoClientes();
+  const texto = 'Mirá nuestros servicios y precios:';
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Catálogo de Andrade Detailing', text: texto, url }); } catch (e) {}
+    return;
+  }
+  const listo = () => mostrarToast('Link copiado');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(listo).catch(() => modalTextoLargo('Link del catálogo', 'Copia este link y mándalo a tus clientes.', { soloLectura: true, valor: url }));
+  } else {
+    modalTextoLargo('Link del catálogo', 'Copia este link y mándalo a tus clientes.', { soloLectura: true, valor: url });
+  }
+}
+
+
 function cargarCatalogoVentas() {
   cargarPreferenciasCatalogoUI();
 
@@ -6070,10 +6349,13 @@ function cargarCatalogoVentas() {
 
   actualizarEstadoFirebase();
 
+  cargarParaClientesLocal();
+
   if (!firebaseDisponible) {
     migrarCatalogoOficialNov2026();
     renderCatalogoServicios();
     renderCatalogoVehiculos();
+    renderCatalogoClientes();
     return;
   }
 
@@ -6083,8 +6365,10 @@ function cargarCatalogoVentas() {
       const data = doc.data();
       if (data.servicios) catalogoServicios = data.servicios;
       if (data.vehiculos) catalogoVehiculos = data.vehiculos;
+      if (data.paraClientes) paraClientes = Object.assign({ grupos: {}, info: null }, data.paraClientes);
       localStorage.setItem('andrade_servicios', JSON.stringify(catalogoServicios));
       localStorage.setItem('andrade_tipos_vehiculo', JSON.stringify(catalogoVehiculos));
+      localStorage.setItem('andrade_para_clientes', JSON.stringify(paraClientes));
     } else {
       // Primera vez: sembrar Firestore con el catálogo local/por defecto
       if (!esTablet()) refCatalogos().set({ servicios: catalogoServicios, vehiculos: catalogoVehiculos });
@@ -6092,6 +6376,8 @@ function cargarCatalogoVentas() {
     migrarCatalogoOficialNov2026();
     renderCatalogoServicios();
     renderCatalogoVehiculos();
+    renderCatalogoClientes();
+    publicarCatalogoClientes();
   }, err => {
     console.error('Error sincronizando catálogo:', err);
   });
@@ -6217,12 +6503,18 @@ function modalInput(titulo, mensaje, opciones) {
 
 function modalFormulario(titulo, campos, textoConfirmar) {
   return new Promise(resolve => {
-    const camposHTML = campos.map(c => `
+    const camposHTML = campos.map(c => {
+      if (c.tipo === 'info') return `<div class="modal-msg" style="margin-bottom:10px;">${c.valor || ''}</div>`;
+      if (c.tipo === 'checkbox') return `<label class="modal-check"><input type="checkbox" id="modalCampo_${c.id}"${c.valor ? ' checked' : ''}> ${c.label}</label>`;
+      return `
       <div class="modal-field-label">${c.label}</div>
       ${c.tipo === 'select'
         ? `<select class="modal-field-input" id="modalCampo_${c.id}">${(c.opciones || []).map(o => `<option value="${escHTML(o.valor)}">${escHTML(o.texto)}</option>`).join('')}</select>`
+        : c.tipo === 'textarea'
+        ? `<textarea class="modal-textarea-corta" id="modalCampo_${c.id}" placeholder="${c.placeholder || ''}">${escHTML(c.valor || '')}</textarea>`
         : `<input type="${c.tipo || 'text'}" class="modal-field-input" id="modalCampo_${c.id}" value="${c.valor != null ? c.valor : ''}" placeholder="${c.placeholder || ''}">`}
-    `).join('');
+    `;
+    }).join('');
     _modalRender(`
       <div class="modal-title">${titulo}</div>
       ${camposHTML}
@@ -6231,11 +6523,17 @@ function modalFormulario(titulo, campos, textoConfirmar) {
         <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">${textoConfirmar || 'Guardar'}</button>
       </div>
     `);
-    document.getElementById(`modalCampo_${campos[0].id}`).focus();
+    if (campos.length > 4) document.getElementById('modalBox').classList.add('modal-largo');
+    const primero = campos.find(c => c.tipo !== 'info' && c.tipo !== 'checkbox');
+    if (primero && !primero.sinFoco) document.getElementById(`modalCampo_${primero.id}`).focus();
     document.getElementById('modalBtnCancelar').onclick = () => { cerrarModal(); resolve(null); };
     document.getElementById('modalBtnConfirmar').onclick = () => {
       const resultado = {};
-      campos.forEach(c => { resultado[c.id] = document.getElementById(`modalCampo_${c.id}`).value; });
+      campos.forEach(c => {
+        if (c.tipo === 'info') return;
+        const el = document.getElementById(`modalCampo_${c.id}`);
+        resultado[c.id] = c.tipo === 'checkbox' ? el.checked : el.value;
+      });
       cerrarModal();
       resolve(resultado);
     };
@@ -9119,6 +9417,9 @@ function actualizarCuentaNube() {
   document.getElementById('bloqueMigracion').style.display = (rolActual === 'jefe' && !migracionHecha) ? '' : 'none';
   document.getElementById('avisoEsperaMigracion').style.display = (rolActual !== 'jefe' && !migracionHecha) ? '' : 'none';
   document.getElementById('bloqueEquipo').style.display = rolActual === 'jefe' ? '' : 'none';
+  const grupoCC = document.getElementById('grupoCatalogoClientes');
+  if (grupoCC) grupoCC.style.display = rolActual === 'jefe' ? '' : 'none';
+  renderCatalogoClientes();
 }
 
 // Revisa si la cuenta está en el equipo. Sin internet usa el último permiso guardado en este teléfono.

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f5f5f3">
+<title>Andrade Detailing — Catálogo de Servicios</title>
+<meta name="description" content="Catálogo de servicios y precios de Andrade Detailing, Ciudad Barrios, San Miguel.">
+<meta property="og:title" content="Andrade Detailing — Catálogo de Servicios">
+<meta property="og:description" content="Servicios y precios: lavados, pulidos, cerámicos, tapicería y más. Ciudad Barrios, San Miguel.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://andradecarwash-cyber.github.io/ControlADS/icon-512.png">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- Página pública: solo lee el documento andrade_publico/catalogo. No toca ventas, caja, nómina ni clientes. -->
+<style>
+  :root{
+    --bg:#f5f5f3; --card:#ffffff; --line:#e3e3df; --red:#D32F2F; --red-soft:rgba(211,47,47,.08); --soft:#fafaf8; --body:#3a3d42;
+    --text:#16181c; --muted:#6e727a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.5;padding:0 0 40px}
+  .wrap{max-width:760px;margin:0 auto;padding:0 18px}
+  header{text-align:center;padding:40px 18px 26px;border-bottom:1px solid var(--line)}
+  .brand{font-size:30px;font-weight:800;letter-spacing:.5px}
+  .brand span{color:var(--red)}
+  .zone{color:var(--muted);font-size:13px;letter-spacing:2px;text-transform:uppercase;margin-top:4px}
+  h1{font-size:22px;margin-top:20px}
+  .lead{color:var(--muted);font-size:15px;margin-top:6px}
+  .hint{color:var(--muted);font-size:13px;text-align:center;margin:22px 0 12px}
+  .cat{scroll-margin-top:12px;box-shadow:0 1px 3px rgba(0,0,0,.05);background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+  .cat[open]{border-color:var(--red)}
+  .cat summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:16px 18px}
+  .cat summary::-webkit-details-marker{display:none}
+  .cat-t{flex:1;font-size:17px;font-weight:700}
+  .cat-t small{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:2px}
+  .chev{color:var(--red);flex:none;transition:transform .2s}
+  .cat[open] .chev{transform:rotate(180deg)}
+  .cat-body{padding:4px 12px 2px}
+  .card{box-shadow:0 1px 2px rgba(0,0,0,.04);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;margin-bottom:14px}
+  .cat-body .card{background:var(--soft)}
+  .card.featured{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .name{font-size:18px;font-weight:700}
+  .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;background:var(--red);color:#fff;border-radius:999px;padding:2px 9px;margin-bottom:6px}
+  .price{font-size:24px;font-weight:800;color:var(--red);white-space:nowrap;text-align:right}
+  .time{color:var(--muted);font-size:13px;margin-top:2px}
+  .tiers{margin-top:10px;display:grid;gap:6px}
+  .tier{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-top:1px dashed var(--line);padding-top:6px}
+  ul{list-style:none;margin-top:12px;display:grid;gap:5px}
+  li{font-size:14px;color:var(--body);padding-left:20px;position:relative}
+  li::before{content:"✓";position:absolute;left:0;color:var(--red);font-weight:700}
+  .desc{font-size:14px;color:var(--body);margin-top:10px}
+  .book{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .book a{flex:1;min-width:140px;text-align:center;text-decoration:none;font-size:13px;font-weight:700;padding:10px;border-radius:10px}
+  .b-wa{background:var(--red);color:#fff}
+  h2{font-size:13px;letter-spacing:2.5px;text-transform:uppercase;color:var(--red);margin:34px 0 14px;display:flex;align-items:center;gap:10px}
+  h2::after{content:"";flex:1;height:1px;background:var(--line)}
+  .info h3{font-size:14px;margin-bottom:6px}
+  .info p{font-size:13px;color:var(--body)}
+  .info ul{margin-top:0}
+  .info li{font-size:13px}
+  .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+  .cta a{flex:1;min-width:200px;text-align:center;text-decoration:none;font-weight:700;padding:14px;border-radius:12px}
+  .wa{background:var(--red);color:#fff}
+  .web{border:1px solid var(--line);color:var(--text);background:var(--card)}
+  footer{text-align:center;color:var(--muted);font-size:13px;margin-top:34px;line-height:1.7}
+  footer b{color:var(--text)}
+  .estado{text-align:center;color:var(--muted);font-size:14px;padding:40px 10px}
+  @media(max-width:560px){.price{font-size:21px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Andrade <span>Detailing</span></div>
+  <div class="zone">Zona Norte · San Miguel</div>
+  <h1>Catálogo de Servicios</h1>
+  <p class="lead">Cuidado automotriz profesional.</p>
+</header>
+
+<div class="wrap" id="contenido">
+  <div class="estado">Cargando el catálogo...</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+(function () {
+  var CACHE = 'andrade_catalogo_publico_cache';
+  var cont = document.getElementById('contenido');
+
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function dinero(n) {
+    n = Number(n) || 0;
+    return '$' + (Math.round(n) === n ? n : n.toFixed(2));
+  }
+  function soloDigitos(t) { return String(t || '').replace(/\D/g, ''); }
+  function linkWhatsApp(numero, texto) {
+    var d = soloDigitos(numero);
+    if (!d) return '';
+    if (d.length === 8) d = '503' + d; // número de El Salvador sin código de país
+    return 'https://wa.me/' + d + (texto ? '?text=' + encodeURIComponent(texto) : '');
+  }
+  function linkWeb(web) {
+    web = String(web || '').trim();
+    if (!web) return '';
+    if (!/^https?:\/\//i.test(web)) web = 'https://' + web;
+    return /^https?:\/\/[^\s"'<>]+$/i.test(web) ? web : '';
+  }
+  var chev = '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+
+  function tarjeta(g, info) {
+    var precios = (g.precios || []).filter(function (p) { return Number(p.precio) > 0; });
+    var minimo = precios.length ? Math.min.apply(null, precios.map(function (p) { return Number(p.precio); })) : 0;
+    var variosPrecios = precios.length > 1;
+    var html = '<div class="card' + (g.destacado ? ' featured' : '') + '">';
+    html += '<div class="top"><div>' + (g.destacado ? '<div class="tag">Recomendado</div>' : '') +
+      '<div class="name">' + esc(g.nombre) + '</div>' + (g.tiempo ? '<div class="time">' + esc(g.tiempo) + '</div>' : '') + '</div>' +
+      (precios.length ? '<div class="price">' + (variosPrecios ? 'desde ' : '') + dinero(minimo) + '</div>' : '') + '</div>';
+    if (variosPrecios) {
+      html += '<div class="tiers">' + precios.map(function (p) {
+        return '<div class="tier"><span>' + esc(String(p.etiqueta || '').replace(/\//g, ' / ')) + '</span><b>' + dinero(p.precio) + '</b></div>';
+      }).join('') + '</div>';
+    }
+    if (g.incluye && g.incluye.length) {
+      html += '<ul>' + g.incluye.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    }
+    if (g.nota) html += '<p class="desc">' + esc(g.nota) + '</p>';
+    var wa = linkWhatsApp(info.whatsapp, 'Hola, quiero agendar el servicio: ' + g.nombre);
+    if (wa) html += '<div class="book"><a class="b-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">Agendar por WhatsApp</a></div>';
+    return html + '</div>';
+  }
+
+  function pintar(datos) {
+    var grupos = (datos && datos.grupos) || [];
+    var info = (datos && datos.info) || {};
+    if (!grupos.length) {
+      cont.innerHTML = '<div class="estado">El catálogo todavía no está listo. Escribinos por WhatsApp.</div>';
+      return;
+    }
+    var categorias = [];
+    var porCategoria = {};
+    grupos.forEach(function (g) {
+      var c = g.categoria || 'Otros';
+      if (!porCategoria[c]) { porCategoria[c] = []; categorias.push(c); }
+      porCategoria[c].push(g);
+    });
+    var html = '<p class="hint">Tocá una categoría para ver sus servicios y precios.</p>';
+    categorias.forEach(function (c) {
+      var lista = porCategoria[c];
+      html += '<details class="cat"><summary><span class="cat-t">' + esc(c) + '<small>' + lista.length +
+        (lista.length === 1 ? ' servicio' : ' servicios') + '</small></span>' + chev + '</summary><div class="cat-body">' +
+        lista.map(function (g) { return tarjeta(g, info); }).join('') + '</div></details>';
+    });
+
+    var avisos = (info.avisos || []).filter(Boolean);
+    if (avisos.length || info.horario) {
+      html += '<h2>Información importante</h2><div class="info">';
+      if (info.horario) html += '<div class="card"><h3>Horario de atención</h3><p>' + esc(info.horario) + '</p></div>';
+      if (avisos.length) html += '<div class="card"><ul>' + avisos.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></div>';
+      html += '</div>';
+    }
+    var wa = linkWhatsApp(info.whatsapp, 'Hola, quiero agendar una cita');
+    var web = linkWeb(info.web);
+    if (wa || web) {
+      html += '<div class="cta">' + (wa ? '<a class="wa" href="' + esc(wa) + '" target="_blank" rel="noopener">Agendá por WhatsApp</a>' : '') +
+        (web ? '<a class="web" href="' + esc(web) + '" target="_blank" rel="noopener">Visitá nuestra web</a>' : '') + '</div>';
+    }
+    html += '<footer><b>Andrade Detailing</b>' + (info.direccion ? '<br>' + esc(info.direccion) : '') +
+      (info.whatsapp ? '<br>WhatsApp: ' + esc(info.whatsapp) : '') + (info.web ? ' · ' + esc(info.web) : '') + '</footer>';
+    cont.innerHTML = html;
+
+    // Una sola categoría abierta a la vez
+    cont.querySelectorAll('details.cat > summary').forEach(function (sum) {
+      sum.addEventListener('click', function (e) {
+        e.preventDefault();
+        var d = sum.parentElement, abrir = !d.open;
+        cont.querySelectorAll('details.cat[open]').forEach(function (o) { o.open = false; });
+        if (abrir) {
+          d.open = true;
+          window.scrollTo(0, d.getBoundingClientRect().top + window.pageYOffset - 12);
+        }
+      });
+    });
+  }
+
+  // Lo último que se vio en este teléfono, por si no hay internet
+  var guardado = null;
+  try { guardado = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (e) {}
+  if (guardado) pintar(guardado);
+
+  function sinConexion() {
+    if (!guardado) cont.innerHTML = '<div class="estado">No se pudo cargar el catálogo. Revisá tu conexión e intentá de nuevo.</div>';
+  }
+  if (typeof firebase === 'undefined') { sinConexion(); return; }
+  try {
+    firebase.initializeApp({
+      apiKey: "AIzaSyCXGjn2XzhMhFe-7BV1FN9BOoXBkeK55Ds",
+      authDomain: "andrade-detailing.firebaseapp.com",
+      projectId: "andrade-detailing"
+    });
+    firebase.firestore().collection('andrade_publico').doc('catalogo').get().then(function (doc) {
+      if (!doc.exists) { if (!guardado) pintar(null); return; }
+      var d = doc.data();
+      var datos = { grupos: d.grupos || [], info: d.info || {} };
+      try { localStorage.setItem(CACHE, JSON.stringify(datos)); } catch (e) {}
+      pintar(datos);
+    }).catch(sinConexion);
+  } catch (e) { sinConexion(); }
+})();
+</script>
+</body>
+</html>
