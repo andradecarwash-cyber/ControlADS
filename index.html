@@ -1851,6 +1851,13 @@ details.plegable:has(> #panelProyeccion:empty) { display: none; }
 .nomina-barra-fill { height: 100%; background: #B3253D; border-radius: 4px; }
 .nomina-barra-fill.completa { background: #2e7d32; }
 .nomina-barra-texto { font-size: 12px; color: #666; }
+.nomina-personas { margin: 8px 0 6px; border-top: 1px solid #eee; }
+.nomina-persona { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid #f2f2f2; }
+.nomina-persona-nombre { font-size: 14px; font-weight: 600; }
+.nomina-persona-sub { font-size: 11px; color: #999; }
+.nomina-pagar-btn { border: none; border-radius: 16px; padding: 6px 12px; font-size: 13px; font-weight: 600; background: #B3253D; color: #fff; white-space: nowrap; cursor: pointer; }
+.nomina-pagado { border: none; background: none; color: #4caf50; font-size: 13px; font-weight: 600; white-space: nowrap; padding: 6px 4px; }
+button.nomina-pagado { cursor: pointer; }
 
 .caja-tipo-toggle {
   display: grid;
@@ -5333,6 +5340,86 @@ function nominaQuincena(q, opId) {
   return total;
 }
 
+// ---------- PAGAR NÓMINA CON UN TOQUE ----------
+// Clave de la quincena vista, para marcar los pagos hechos desde el botón
+const claveNominaQ = q => `${yearActual}-${mesActual + 1}-${q}`;
+
+// Pagos de empleados de la quincena que son de este operario (por botón o anotados a mano con su nombre)
+function pagosDeOperarioQuincena(q, op) {
+  const nombre = normalizarTexto(op.nombre || '');
+  return pagosDeQuincena(q).filter(p => p.categoria === 'empleados' &&
+    (p.opId === op.id || (!p.opId && normalizarTexto(p.concepto || '') === nombre)));
+}
+
+// Fecha del pago: hoy si cae en la quincena; si no, el día más cercano de esa quincena,
+// para que el pago se descuente de la quincena que se está pagando
+function fechaPagoNomina(q) {
+  const { inicio, fin } = rangoQuincena(q);
+  const hoy = new Date();
+  const desde = new Date(yearActual, mesActual, inicio);
+  const hasta = new Date(yearActual, mesActual, fin);
+  const h = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  const f = h < desde ? desde : (h > hasta ? hasta : h);
+  return fechaLocalISO(f);
+}
+
+function filasNominaHTML(q) {
+  const filas = operarios.map(op => {
+    const nomina = nominaQuincena(q, op.id);
+    const suyos = pagosDeOperarioQuincena(q, op);
+    const pagado = sumaPagos(suyos);
+    if (nomina < 0.005 && pagado < 0.005) return '';
+    const falta = Math.round((nomina - pagado) * 100) / 100;
+    const sub = pagado > 0.005 && falta > 0.005
+      ? `Le toca $${nomina.toFixed(2)} · ya tiene $${pagado.toFixed(2)}`
+      : `Le toca $${nomina.toFixed(2)}`;
+    const porBoton = suyos.some(p => p.nominaQ === claveNominaQ(q));
+    const accion = falta > 0.005
+      ? `<button class="nomina-pagar-btn" onclick="pagarNomina(${q}, '${op.id}')">Pagar $${falta.toFixed(2)}</button>`
+      : (porBoton
+        ? `<button class="nomina-pagado" onclick="deshacerPagoNomina(${q}, '${op.id}')">Pagado ✓</button>`
+        : `<span class="nomina-pagado">Pagado ✓</span>`);
+    return `
+      <div class="nomina-persona">
+        <div><div class="nomina-persona-nombre">${escHTML(op.nombre)}</div><div class="nomina-persona-sub">${sub}</div></div>
+        ${accion}
+      </div>`;
+  }).join('');
+  return filas ? `<div class="nomina-personas">${filas}</div>` : '';
+}
+
+// Un toque: anota el pago de lo que falta, en efectivo (se cambia desde el ⋯ del pago)
+function pagarNomina(q, opId) {
+  const op = operarios.find(o => o.id === opId);
+  if (!op) return;
+  const falta = Math.round((nominaQuincena(q, op.id) - sumaPagos(pagosDeOperarioQuincena(q, op))) * 100) / 100;
+  if (falta <= 0.005) return;
+  const id = `nom_${Date.now()}_${op.id}`;
+  pagos.push({ id, categoria: 'empleados', concepto: op.nombre, monto: falta, fecha: fechaPagoNomina(q),
+    desde: 'efectivo', opId: op.id, nominaQ: claveNominaQ(q) });
+  guardarPagos();
+  refrescarPantallasPorPagos();
+  mostrarToast(`Pagado $${falta.toFixed(2)} a ${op.nombre} en efectivo`, null, {
+    texto: 'Deshacer',
+    fn: () => { pagos = pagos.filter(p => p.id !== id); guardarPagos(); refrescarPantallasPorPagos(); }
+  });
+}
+
+async function deshacerPagoNomina(q, opId) {
+  const op = operarios.find(o => o.id === opId);
+  if (!op) return;
+  const marcados = pagosDeOperarioQuincena(q, op).filter(p => p.nominaQ === claveNominaQ(q));
+  if (!marcados.length) return;
+  const ok = await modalConfirmar('Deshacer pago',
+    `¿Quitar el pago de $${sumaPagos(marcados).toFixed(2)} a ${escHTML(op.nombre)} de la quincena ${q}? Vuelve a quedar pendiente.`,
+    'Deshacer', true);
+  if (!ok) return;
+  const ids = new Set(marcados.map(p => p.id));
+  pagos = pagos.filter(p => !ids.has(p.id));
+  guardarPagos();
+  refrescarPantallasPorPagos();
+}
+
 function refrescarPantallasPorPagos() {
   renderPagos();
   renderCaja();
@@ -5377,6 +5464,7 @@ function renderPagos() {
       <div class="caja-quincena">
         <div class="caja-quincena-titulo">${tituloQ}</div>
         ${barra}
+        ${filasNominaHTML(q)}
         ${filas.map(([etq, val]) => `<div class="caja-quincena-fila"><span>${etq}</span><span>$${val.toFixed(2)}</span></div>`).join('')}
         ${resultado ? `<div class="caja-quincena-resultado">${resultado}</div>` : ''}
       </div>`;
