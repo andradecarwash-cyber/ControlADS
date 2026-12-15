@@ -2382,13 +2382,6 @@ body.modo-tablet .cli-fila { cursor: default; }
       </div>
       <div id="diaCerradoAviso" class="dia-cerrado-aviso" style="display:none;">Día cerrado: no cuenta para la meta. Toca Cerrado para abrirlo.</div>
       <div class="team-grid" id="teamGridVentas"></div>
-      <div class="gastos-ventas" id="gastosVentas">
-        <div class="gastos-ventas-header">
-          <div><span class="field-label" style="margin:0;">Gastos del día</span> <span class="gastos-ventas-total" id="gastosVentasTotal">$0.00</span></div>
-          <button class="gastos-ventas-add" onclick="agregarGastoVentas()">+ Gasto</button>
-        </div>
-        <div id="gastosVentasLista"></div>
-      </div>
     </div>
     <div id="estadoFirebase" style="text-align:center; font-size:11px; color:#999; padding:0 20px 10px;"></div>
 
@@ -3453,6 +3446,12 @@ function barraTecho(valor, techo) {
   return { pct, color: valor > techo ? '#F44336' : '#8BC34A' };
 }
 
+function togglePagosQuincena(q) {
+  const el = document.getElementById(`pagosQuincenaDetalle_${q}`);
+  if (!el) return;
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
 function toggleGastosQuincena(q) {
   const el = document.getElementById(`gastosQuincenaDetalle_${q}`);
   if (!el) return;
@@ -3537,13 +3536,14 @@ function generarResumenQuincenas() {
 
       <div class="q-block">
         <div class="q-block-title">Lo que sale</div>
+        ${gastos > 0.005 ? `
         <div class="payroll-row" style="cursor:pointer;" onclick="toggleGastosQuincena(${q})">
-          <span>Gastos <span style="font-size:10px; opacity:0.7;">▼ ver detalle</span></span>
+          <span>Gastos del día <span style="font-size:10px; opacity:0.7;">▼ ver detalle</span></span>
           <span>$${gastos.toFixed(0)}</span>
         </div>
         <div id="gastosQuincenaDetalle_${q}" style="display:none;">
           ${desgloseHTML}
-        </div>
+        </div>` : ''}
         <div class="payroll-row">
           <span>Nómina Total</span>
           <span>$${nomina.toFixed(0)}${pctNominaQ !== null ? ` <span class="q-note">(${pctNominaQ}% de ventas)</span>` : ''}</span>
@@ -3568,9 +3568,16 @@ function generarResumenQuincenas() {
           <span>$${pagadoEmpleados.toFixed(0)}</span>
         </div>` : ''}
         ${pagosOtros > 0 ? `
-        <div class="payroll-row">
-          <span>Publicidad y otros pagos</span>
+        <div class="payroll-row" style="cursor:pointer;" onclick="togglePagosQuincena(${q})">
+          <span>Publicidad y otros pagos <span style="font-size:10px; opacity:0.7;">▼ ver detalle</span></span>
           <span>$${pagosOtros.toFixed(0)}</span>
+        </div>
+        <div id="pagosQuincenaDetalle_${q}" style="display:none;">
+          ${pagosQ.filter(p => p.categoria !== 'empleados').sort((x, y) => x.fecha.localeCompare(y.fecha)).map(p => `
+          <div class="payroll-row q-sub">
+            <span>Día ${new Date(p.fecha + 'T00:00:00').getDate()} · ${escHTML(p.concepto)}</span>
+            <span>$${(parseFloat(p.monto) || 0).toFixed(2)}</span>
+          </div>`).join('')}
         </div>` : ''}
       </div>
 
@@ -5503,8 +5510,137 @@ function agregarPago() {
     guardarPagos();
     cerrarModal();
     refrescarPantallasPorPagos();
-    mostrarToast('Pago agregado');
+    const productoPago = categoria !== 'empleados' && typeof productoParaGasto === 'function' ? productoParaGasto(concepto) : null;
+    if (productoPago) {
+      mostrarToast('Pago agregado', null, {
+        texto: 'Sumar al inventario',
+        fn: () => productoPago === true ? elegirProductoEntrada() : entradaInventario(productoPago.id)
+      });
+    } else {
+      mostrarToast('Pago agregado');
+    }
   };
+}
+
+// ---------- PASAR GASTOS DEL DÍA A PAGOS ----------
+// Antes los gastos se anotaban en cada día (Ventas). Ahora todo va en Pagos.
+// Busca los gastos que quedaron en los días, y con permiso los pasa a Pagos (Otros · Efectivo, misma fecha)
+// y deja los días en 0, para que no se resten dos veces.
+let _ofertaGastosHecha = false;
+
+function gastosPendientesDeDias() {
+  const meses = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && /^andrade_\d+_\d+$/.test(key)) {
+      try { meses[key] = JSON.parse(localStorage.getItem(key)); } catch (e) {}
+    }
+  }
+  meses[`andrade_${yearActual}_${mesActual}`] = datos; // el mes abierto, tal como está en pantalla
+  const lista = [];
+  Object.keys(meses).forEach(key => {
+    const [, y, m] = key.match(/^andrade_(\d+)_(\d+)$/).map(Number);
+    const dias = meses[key] || {};
+    Object.keys(dias).forEach(k => {
+      const d = dias[k];
+      if (!d) return;
+      const dia = parseInt(k);
+      const fecha = fechaLocalISO(new Date(y, m, dia));
+      const detalle = (d.gastosDetalle || []).filter(it => (parseFloat(it.monto) || 0) > 0);
+      if (detalle.length) {
+        detalle.forEach((it, idx) => lista.push({ key, y, m, dia, idx, fecha, abierto: !!d.abierto,
+          concepto: (it.concepto || '').trim() || 'Gasto', monto: Math.round((parseFloat(it.monto) || 0) * 100) / 100 }));
+        // Si el total del día era mayor que el detalle, el resto también se pasa
+        const sumaDetalle = detalle.reduce((t, it) => t + (parseFloat(it.monto) || 0), 0);
+        const resto = Math.round(((parseFloat(d.gastos) || 0) - sumaDetalle) * 100) / 100;
+        if (resto > 0.005) lista.push({ key, y, m, dia, idx: detalle.length, fecha, abierto: !!d.abierto, concepto: 'Gasto', monto: resto });
+      } else if ((parseFloat(d.gastos) || 0) > 0) {
+        lista.push({ key, y, m, dia, idx: 0, fecha, abierto: !!d.abierto, concepto: 'Gasto',
+          monto: Math.round((parseFloat(d.gastos) || 0) * 100) / 100 });
+      }
+    });
+  });
+  return { lista, meses };
+}
+
+function programarOfertaGastos() {
+  if (_ofertaGastosHecha || esTablet()) return;
+  setTimeout(ofrecerPasarGastos, 1500);
+}
+
+async function ofrecerPasarGastos() {
+  if (_ofertaGastosHecha || esTablet()) return;
+  const { lista } = gastosPendientesDeDias();
+  if (!lista.length) return;
+  _ofertaGastosHecha = true;
+  // Resumen por mes, del más reciente al más viejo
+  const porMes = {};
+  lista.forEach(g => {
+    const k = g.y * 12 + g.m;
+    if (!porMes[k]) porMes[k] = { y: g.y, m: g.m, total: 0, n: 0, cerrado: 0 };
+    porMes[k].total += g.monto;
+    porMes[k].n++;
+    if (!g.abierto) porMes[k].cerrado += g.monto;
+  });
+  const filas = Object.keys(porMes).sort((a, b) => b - a).map(k => {
+    const x = porMes[k];
+    return `<div class="caja-quincena-fila"><span>${MESES[x.m]} ${x.y} · ${x.n} gasto${x.n === 1 ? '' : 's'}</span><span>$${x.total.toFixed(2)}</span></div>`;
+  }).join('');
+  const cerrado = Object.values(porMes).reduce((t, x) => t + x.cerrado, 0);
+  const nota = cerrado > 0.005
+    ? `<div class="modal-msg" style="color:#B3253D; margin-top:8px;">$${cerrado.toFixed(2)} son de días marcados como cerrados. Antes no se restaban de la ganancia; como pagos sí se van a restar.</div>`
+    : '';
+  const ok = await new Promise(resolve => {
+    _modalRender(`
+      <div class="modal-title">Pasar los gastos a Pagos</div>
+      <div class="modal-msg">Ahora los gastos se anotan solo en Pagos. Estos quedaron anotados en los días:</div>
+      <div style="margin:10px 0;">${filas}</div>
+      <div class="modal-msg">Se pasan a Pagos como Otros · Efectivo, cada uno con su fecha y concepto, y se quitan de los días para no contarlos dos veces.</div>
+      ${nota}
+      <div class="modal-actions">
+        <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Ahora no</button>
+        <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">Pasar a Pagos</button>
+      </div>
+    `);
+    document.getElementById('modalBtnCancelar').onclick = () => { cerrarModal(); resolve(false); };
+    document.getElementById('modalBtnConfirmar').onclick = () => { cerrarModal(); resolve(true); };
+  });
+  if (!ok) return;
+  pasarGastosAPagos();
+}
+
+function pasarGastosAPagos() {
+  const { lista, meses } = gastosPendientesDeDias();
+  if (!lista.length) return 0;
+  const existentes = new Set(pagos.map(p => String(p.id)));
+  let total = 0;
+  lista.forEach(g => {
+    // id fijo por día y renglón: si otro teléfono hace lo mismo, no se duplica
+    const id = `gdia_${g.y}_${g.m}_${g.dia}_${g.idx}`;
+    total += g.monto;
+    if (existentes.has(id)) return;
+    existentes.add(id);
+    pagos.push({ id, categoria: 'otros', concepto: g.concepto, monto: g.monto, fecha: g.fecha, desde: 'efectivo' });
+  });
+  guardarPagos();
+  const tocados = new Set(lista.map(g => g.key));
+  tocados.forEach(key => {
+    const obj = meses[key];
+    Object.keys(obj).forEach(k => {
+      const d = obj[k];
+      if (!d) return;
+      if ((parseFloat(d.gastos) || 0) > 0 || (d.gastosDetalle && d.gastosDetalle.length)) {
+        d.gastos = 0;
+        d.gastosDetalle = [];
+      }
+    });
+    localStorage.setItem(key, JSON.stringify(obj));
+    nubeGuardarMes(key, obj);
+  });
+  refrescarPantallasPorPagos();
+  if (tabActual === 'ventas') renderTabVentas();
+  mostrarToast(`Listo: $${total.toFixed(2)} pasados a Pagos`);
+  return total;
 }
 
 // Opciones de un pago: cambiar con qué se pagó, o quitarlo
@@ -8593,6 +8729,7 @@ function activarNube() {
       localStorage.setItem('andrade_nube_sincronizado', '1');
       actualizarCuentaNube();
       resolver();
+      programarOfertaGastos();
     }
   };
   // Primera vez en este teléfono: hay que esperar la respuesta del servidor, no la copia vacía del navegador
@@ -8634,7 +8771,7 @@ function activarNube() {
   }, err => console.error('Error escuchando los datos en la nube:', err)));
 
   setTimeout(() => {
-    if (!nubeListaParaEscribir && yaSincronizo) { nubeListaParaEscribir = true; actualizarCuentaNube(); resolver(); }
+    if (!nubeListaParaEscribir && yaSincronizo) { nubeListaParaEscribir = true; actualizarCuentaNube(); resolver(); programarOfertaGastos(); }
     resolver(); // sin internet la primera vez: la app abre igual, pero no sube nada hasta que llegue la nube
   }, 8000);
   return promesa;
