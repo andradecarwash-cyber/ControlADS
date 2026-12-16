@@ -1,4 +1,5 @@
 // Reglas de Firestore para Detailing Finances (proyecto andrade-detailing).
+// Para ponerlas: Firebase console > Firestore Database > Reglas > borrar todo, pegar este archivo completo > Publicar.
 // Solo entran cuentas de Google que estén en la colección andrade_equipo (un documento por correo).
 // El jefe (rol "jefe") es el único que puede dar o quitar acceso y marcar el paso de datos a la nube.
 // La tablet (rol "tablet") solo registra ventas y agrega productos o equipo nuevos al inventario:
