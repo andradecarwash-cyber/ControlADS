@@ -820,6 +820,9 @@ body {
   background: white;
 }
 
+.team-col { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.pago-dia-chip { border: none; background: none; color: #888; font-size: 12px; padding: 2px 0; cursor: pointer; }
+.pago-dia-chip.editado { color: #B3253D; font-weight: 600; }
 .team-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -3696,7 +3699,35 @@ function renderTeamGridVentas() {
   if (!grid || !dia || !datos[dia]) return;
   const visibles = operariosVisiblesEnDia(dia);
   grid.style.gridTemplateColumns = `repeat(${Math.min(visibles.length, 3) || 1}, 1fr)`;
-  grid.innerHTML = visibles.map(op => `<button class="team-btn ${datos[dia][op.id] ? 'active' : ''}" onclick="toggleTeamVentas('${op.id}')">${op.nombre}</button>`).join('');
+  grid.innerHTML = visibles.map(op => {
+    const activo = !!datos[dia][op.id];
+    const d = datos[dia];
+    const editado = d.pagoCustom && d.pagoCustom[op.id] !== undefined && d.pagoCustom[op.id] !== null;
+    const chip = activo
+      ? `<button type="button" class="pago-dia-chip${editado ? ' editado' : ''}" onclick="editarPagoDiaVentas('${op.id}')">Pago $${pagoDelDia(dia, op.id).toFixed(2).replace(/\.00$/, '')} ✎</button>`
+      : '';
+    return `<div class="team-col"><button class="team-btn ${activo ? 'active' : ''}" onclick="toggleTeamVentas('${op.id}')">${op.nombre}</button>${chip}</div>`;
+  }).join('');
+}
+
+// Pago del día de una persona (si no trabajó el día completo, o si ese día se le da más)
+async function editarPagoDiaVentas(persona) {
+  if (esTablet()) return;
+  const dia = ventaDiaSeleccionado;
+  if (!dia || !datos[dia] || !datos[dia][persona]) return;
+  const op = operarios.find(o => o.id === persona);
+  const normal = getSalario(persona);
+  const valor = await modalInput(`Pago de ${escHTML(op ? op.nombre : persona)} este día`,
+    `Lo normal es $${normal.toFixed(2)}. Cámbialo si no trabajó el día completo o si ese día le das más.`,
+    { tipo: 'number', valor: pagoDelDia(dia, persona), textoConfirmar: 'Guardar' });
+  if (valor === null) return;
+  const monto = parseFloat(valor);
+  if (!datos[dia].pagoCustom) datos[dia].pagoCustom = {};
+  if (isNaN(monto) || Math.abs(monto - normal) < 0.005) delete datos[dia].pagoCustom[persona];
+  else datos[dia].pagoCustom[persona] = Math.max(0, Math.round(monto * 100) / 100);
+  renderTeamGridVentas();
+  actualizarTotales();
+  autoGuardar();
 }
 
 // Abierto/Cerrado del día elegido en Ventas (mismo dato que tenía la pestaña Días)
