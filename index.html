@@ -1839,6 +1839,12 @@ details.plegable:has(> #panelProyeccion:empty) { display: none; }
 .caja-queda-desglose { display: flex; justify-content: center; gap: 18px; margin: 2px 0 6px; font-size: 14px; color: #333; }
 .caja-queda-desglose strong { font-weight: 700; }
 .caja-queda-desglose .neg { color: #B3253D; }
+.caja-item-monto.ahorro { color: #1f5f99; }
+.ahorro-totales { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.ahorro-total { background: #eaf1f8; border-radius: 10px; padding: 10px; text-align: center; }
+.ahorro-total-label { font-size: 12px; color: #555; }
+.ahorro-total-valor { font-size: 18px; font-weight: 700; color: #1f5f99; margin-top: 2px; }
+.ahorro-nota { font-size: 12px; color: #888; margin: 0 0 10px; text-align: center; }
 
 .caja-quincena-vacia {
   display: flex;
@@ -2990,6 +2996,7 @@ let datos = {};
 let tabActual = 'ventas';
 let anticipos = []; // ledger de anticipos/adelantos de clientes, independiente del mes
 let caja = []; // dinero que se va poniendo en la caja: { id, tipo: 'efectivo'|'transferencia', banco, monto, fecha 'YYYY-MM-DD' }
+// También guarda los depósitos a ahorro: { id, tipo: 'deposito', desde: 'efectivo'|'cuenta', donde, monto, fecha }. Salen de la caja pero no son gasto.
 let pagos = []; // pagos hechos: { id, categoria: 'empleados'|'publicidad'|'otros', concepto, monto, fecha 'YYYY-MM-DD' }
 let catalogoServicios = [
   { id: 'bronce', nombre: 'Bronce', precio: 20 }
@@ -4457,6 +4464,11 @@ function descargarReporteCSV() {
     .sort((a, b) => a.fecha.localeCompare(b.fecha))
     .forEach(c => {
       const f = new Date(c.fecha + 'T00:00:00');
+      if (c.tipo === 'deposito') {
+        filas.push([c.fecha, MESES[f.getMonth()], getQuincena(f.getDate()), 'Depósito a ahorro',
+          [c.desde === 'cuenta' ? 'De cuenta' : 'De efectivo', c.donde].filter(Boolean).join(' - '), '', '', '', parseFloat(c.monto) || 0]);
+        return;
+      }
       filas.push([c.fecha, MESES[f.getMonth()], getQuincena(f.getDate()),
         c.tipo === 'efectivo' ? 'Caja - Efectivo' : 'Caja - Transferencia',
         c.tipo === 'efectivo' ? '' : (c.banco || ''), '', '', '', parseFloat(c.monto) || 0]);
@@ -5195,7 +5207,10 @@ function renderCaja() {
   const cont = document.getElementById('panelCaja');
   if (!cont) return;
 
-  const delMes = caja.filter(c => cajaPerteneceAMes(c, yearActual, mesActual));
+  const delMesTodo = caja.filter(c => cajaPerteneceAMes(c, yearActual, mesActual));
+  // Los depósitos a ahorro van aparte: no son entradas ni gastos
+  const delMes = delMesTodo.filter(c => !esDeposito(c));
+  const depositosMes = delMesTodo.filter(esDeposito);
   const suma = lista => lista.reduce((s, c) => s + (parseFloat(c.monto) || 0), 0);
   const efectivo = suma(delMes.filter(c => c.tipo === 'efectivo'));
   const transferencias = delMes.filter(c => c.tipo === 'transferencia');
@@ -5233,13 +5248,21 @@ function renderCaja() {
     else resultado = `<span style="color:#999;">Registraste $${Math.abs(dif).toFixed(2)} de más</span>`;
     // Los pagos (empleados, publicidad, otros) de esa quincena salen de lo que hay en caja
     const pagosQ = sumaPagos(pagosDeQuincena(q).filter(saleDeCaja));
+    const ahorroQ = suma(depositosMes.filter(c => {
+      const dia = new Date(c.fecha + 'T00:00:00').getDate();
+      return dia >= inicio && dia <= fin;
+    }));
     const filaPagos = pagosQ > 0
       ? `<div class="caja-quincena-fila"><span>Pagos de la quincena</span><span>- $${pagosQ.toFixed(2)}</span></div>`
       : '';
-    const quedaEnCaja = pagosQ > 0
-      ? `<div class="caja-quincena-resultado" style="color:#333;">Queda en caja ${(enCaja - pagosQ) < 0 ? '-' : ''}$${Math.abs(enCaja - pagosQ).toFixed(2)}</div>`
+    const filaAhorro = ahorroQ > 0
+      ? `<div class="caja-quincena-fila"><span>Depósitos a ahorro</span><span>- $${ahorroQ.toFixed(2)}</span></div>`
       : '';
-    if (ventas < 0.005 && enCaja < 0.005 && pagosQ < 0.005) {
+    const restoQ = enCaja - pagosQ - ahorroQ;
+    const quedaEnCaja = (pagosQ > 0 || ahorroQ > 0)
+      ? `<div class="caja-quincena-resultado" style="color:#333;">Queda en caja ${restoQ < 0 ? '-' : ''}$${Math.abs(restoQ).toFixed(2)}</div>`
+      : '';
+    if (ventas < 0.005 && enCaja < 0.005 && pagosQ < 0.005 && ahorroQ < 0.005) {
       return `<div class="caja-quincena caja-quincena-vacia"><span>Quincena ${q} (${inicio}-${fin})</span><span>Sin movimientos</span></div>`;
     }
     return `
@@ -5248,6 +5271,7 @@ function renderCaja() {
         <div class="caja-quincena-fila"><span>Ventas</span><span>$${ventas.toFixed(2)}</span></div>
         <div class="caja-quincena-fila"><span>Registrado en caja</span><span>$${enCaja.toFixed(2)}</span></div>
         ${filaPagos}
+        ${filaAhorro}
         <div class="caja-quincena-resultado">${resultado}</div>
         ${quedaEnCaja}
       </div>`;
@@ -5267,18 +5291,19 @@ function renderCaja() {
   const totalEntro = efectivo + totalTransf;
   const totalSalio = sumaPagos(pagosDelMes().filter(saleDeCaja));
   const conTarjeta = sumaPagos(pagosDelMes().filter(p => !saleDeCaja(p)));
-  const queda = totalEntro - totalSalio;
+  const ahorroMes = suma(depositosMes);
+  const queda = totalEntro - totalSalio - ahorroMes;
   // Desglose: efectivo (pagos en efectivo o sin dato salen de aquí) y cuenta (pagos con Cuenta)
   const pagosSalen = pagosDelMes().filter(saleDeCaja);
-  const quedaEfectivo = efectivo - sumaPagos(pagosSalen.filter(p => p.desde !== 'cuenta'));
-  const quedaCuenta = totalTransf - sumaPagos(pagosSalen.filter(p => p.desde === 'cuenta'));
+  const quedaEfectivo = efectivo - sumaPagos(pagosSalen.filter(p => p.desde !== 'cuenta')) - suma(depositosMes.filter(c => c.desde !== 'cuenta'));
+  const quedaCuenta = totalTransf - sumaPagos(pagosSalen.filter(p => p.desde === 'cuenta')) - suma(depositosMes.filter(c => c.desde === 'cuenta'));
   const montoDesglose = v => `<strong${v < -0.005 ? ' class="neg"' : ''}>${v < -0.005 ? '-' : ''}$${Math.abs(v).toFixed(2)}</strong>`;
   const quedaHTML = `
       <div class="caja-queda${queda < -0.005 ? ' negativo' : ''}">
         <div class="caja-queda-label">Queda en caja</div>
         <div class="caja-queda-valor">${queda < -0.005 ? '-' : ''}$${Math.abs(queda).toFixed(2)}</div>
         <div class="caja-queda-desglose"><span>Efectivo ${montoDesglose(quedaEfectivo)}</span><span>Cuenta ${montoDesglose(quedaCuenta)}</span></div>
-        <div class="caja-queda-sub">Entró $${totalEntro.toFixed(2)} · Salió $${totalSalio.toFixed(2)} en pagos${conTarjeta > 0.005 ? ` · $${conTarjeta.toFixed(2)} con tarjeta` : ''}</div>
+        <div class="caja-queda-sub">Entró $${totalEntro.toFixed(2)} · Salió $${totalSalio.toFixed(2)} en pagos${ahorroMes > 0.005 ? ` · $${ahorroMes.toFixed(2)} a ahorro` : ''}${conTarjeta > 0.005 ? ` · $${conTarjeta.toFixed(2)} con tarjeta` : ''}</div>
       </div>`;
 
   cont.innerHTML = `
@@ -5299,7 +5324,99 @@ function renderCaja() {
       </div>
       ${bancosHTML}
       ${listaHTML || '<div style="text-align:center; padding:16px 0 4px; color:#999; font-size:13px;">Nada registrado en caja este mes</div>'}
-    </div>`)}`;
+    </div>`)}
+    ${seccionPlegable('caja-ahorro', 'Ahorrado', `$${ahorradoTotal().toFixed(2)}`, ahorroHTML(depositosMes, ahorroMes))}`;
+}
+
+// ===== AHORRO: dinero que sale de la caja para guardarlo (no es gasto) =====
+const esDeposito = c => c && c.tipo === 'deposito';
+function ahorradoTotal() {
+  return caja.filter(esDeposito).reduce((s, c) => s + (parseFloat(c.monto) || 0), 0);
+}
+function ahorroHTML(depositosMes, ahorroMes) {
+  const lista = [...depositosMes]
+    .sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.id).localeCompare(String(a.id)))
+    .map(c => `
+    <div class="caja-item">
+      <div class="caja-item-info">
+        <div class="caja-item-tipo">Depósito · ${c.desde === 'cuenta' ? 'de cuenta' : 'de efectivo'}${c.donde ? ' · ' + escHTML(c.donde) : ''}</div>
+        <div class="caja-item-fecha">${formatoFechaCaja(c.fecha)}</div>
+      </div>
+      <div class="caja-item-monto ahorro">$${(parseFloat(c.monto) || 0).toFixed(2)}</div>
+      <button class="caja-item-del" aria-label="Opciones" onclick="eliminarCaja('${c.id}')">⋯</button>
+    </div>`).join('');
+  return `
+    <div class="caja-card">
+      <div class="ahorro-totales">
+        <div class="ahorro-total"><div class="ahorro-total-label">Este mes</div><div class="ahorro-total-valor">$${ahorroMes.toFixed(2)}</div></div>
+        <div class="ahorro-total"><div class="ahorro-total-label">Total ahorrado</div><div class="ahorro-total-valor">$${ahorradoTotal().toFixed(2)}</div></div>
+      </div>
+      <div class="ahorro-nota">Sale de la caja, pero no cuenta como gasto.</div>
+      <button class="gastos-add-btn" style="width:100%; margin:0 0 6px;" onclick="agregarDeposito()">+ Depositar a ahorro</button>
+      ${lista || '<div style="text-align:center; padding:10px 0 4px; color:#999; font-size:13px;">Sin depósitos este mes</div>'}
+    </div>`;
+}
+
+// Formulario: monto, de dónde sale (efectivo o cuenta), dónde se guardó y fecha
+function agregarDeposito() {
+  const hoy = new Date();
+  const fechaInicial = (hoy.getFullYear() === yearActual && hoy.getMonth() === mesActual)
+    ? fechaLocalISO(hoy)
+    : fechaLocalISO(new Date(yearActual, mesActual, 1));
+  const usados = caja.filter(esDeposito).map(c => c.donde).filter(Boolean);
+  const sugerencias = [...new Set([...usados, ...BANCOS_SUGERIDOS])];
+
+  _modalRender(`
+    <div class="modal-title">Depósito a ahorro</div>
+    <div class="modal-field-label">Sale de</div>
+    <div class="caja-tipo-toggle">
+      <button type="button" class="caja-tipo-btn activo" id="ahorroDesdeEfectivo">Efectivo</button>
+      <button type="button" class="caja-tipo-btn" id="ahorroDesdeCuenta">Cuenta</button>
+    </div>
+    <div class="modal-field-label">Monto</div>
+    <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="ahorroMonto" placeholder="0.00">
+    <div class="modal-field-label">Dónde se guardó (opcional)</div>
+    <input type="text" class="modal-field-input" id="ahorroDonde" list="ahorroBancosLista" placeholder="Ej. Agrícola, ahorro" autocomplete="off">
+    <datalist id="ahorroBancosLista">${sugerencias.map(b => `<option value="${escHTML(b)}"></option>`).join('')}</datalist>
+    <div class="modal-field-label">Fecha</div>
+    <input type="date" class="modal-field-input" id="ahorroFecha" value="${fechaInicial}">
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Cancelar</button>
+      <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">Guardar</button>
+    </div>
+  `);
+
+  let desde = 'efectivo';
+  const btnEf = document.getElementById('ahorroDesdeEfectivo');
+  const btnCu = document.getElementById('ahorroDesdeCuenta');
+  const elegir = d => {
+    desde = d;
+    btnEf.classList.toggle('activo', d === 'efectivo');
+    btnCu.classList.toggle('activo', d === 'cuenta');
+  };
+  btnEf.onclick = () => elegir('efectivo');
+  btnCu.onclick = () => elegir('cuenta');
+
+  document.getElementById('modalBtnCancelar').onclick = cerrarModal;
+  document.getElementById('modalBtnConfirmar').onclick = () => {
+    const monto = parseFloat(document.getElementById('ahorroMonto').value);
+    const donde = document.getElementById('ahorroDonde').value.trim();
+    const fecha = document.getElementById('ahorroFecha').value;
+    if (isNaN(monto) || monto <= 0) { mostrarToast('Ingresa un monto válido', 'error'); return; }
+    if (!fecha) { mostrarToast('Elige la fecha', 'error'); return; }
+    caja.push({
+      id: 'ahorro_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      tipo: 'deposito',
+      desde: desde,
+      donde: donde,
+      monto: Math.round(monto * 100) / 100,
+      fecha: fecha
+    });
+    guardarCaja();
+    cerrarModal();
+    renderCaja();
+    mostrarToast('Depósito a ahorro guardado');
+  };
 }
 
 // Formulario para agregar dinero a la caja: efectivo (con fecha) o transferencia (con banco y fecha)
@@ -5309,7 +5426,7 @@ function agregarCaja() {
     ? fechaLocalISO(hoy)
     : fechaLocalISO(new Date(yearActual, mesActual, 1));
 
-  const usados = caja.map(c => c.banco).filter(Boolean);
+  const usados = caja.filter(c => !esDeposito(c)).map(c => c.banco).filter(Boolean);
   const sugerencias = [...new Set([...usados, ...BANCOS_SUGERIDOS])];
 
   _modalRender(`
@@ -5860,7 +5977,11 @@ async function eliminarPago(id) {
 async function eliminarCaja(id) {
   const c = caja.find(x => x.id === id);
   if (!c) return;
-  const ok = await modalConfirmar('Quitar de caja',
+  const ok = esDeposito(c)
+    ? await modalConfirmar('Quitar depósito',
+      `¿Quitar el depósito a ahorro de $${(parseFloat(c.monto) || 0).toFixed(2)} (${c.desde === 'cuenta' ? 'de cuenta' : 'de efectivo'}, ${formatoFechaCaja(c.fecha)})? El dinero vuelve a contar en caja.`,
+      'Quitar', true)
+    : await modalConfirmar('Quitar de caja',
     `¿Quitar $${(parseFloat(c.monto) || 0).toFixed(2)} (${c.tipo === 'efectivo' ? 'efectivo' : 'transferencia' + (c.banco ? ' ' + c.banco : '')}, ${formatoFechaCaja(c.fecha)})?`,
     'Quitar', true);
   if (!ok) return;
