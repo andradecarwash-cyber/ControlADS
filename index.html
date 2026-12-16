@@ -1420,6 +1420,26 @@ details.plegable:has(> #panelProyeccion:empty) { display: none; }
   font-size: 12px;
   color: #999;
 }
+/* Plan 2027 */
+.plan-card { background: white; border-radius: 16px; padding: 16px 18px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+.plan-etq { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #999; margin-bottom: 4px; }
+.plan-total { font-size: 26px; font-weight: 800; color: #0a0f18; margin-bottom: 8px; }
+.plan-de { font-size: 14px; font-weight: 600; color: #999; }
+.plan-linea { font-size: 13px; color: #555; margin-top: 8px; }
+.plan-linea strong { color: #B3253D; }
+.plan-escenarios { font-size: 12px; color: #999; margin-top: 6px; }
+.plan-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.plan-tile { background: #f6f6f6; border-radius: 12px; padding: 10px 12px; }
+.plan-tile-etq { font-size: 12px; color: #777; }
+.plan-tile-val { font-size: 16px; font-weight: 700; color: #0a0f18; margin-top: 2px; }
+.plan-tile-real.ok { color: #2e7d32; }
+.plan-tile-de { font-size: 12px; font-weight: 600; color: #999; }
+.plan-fila .qhist-label { width: 34px; }
+.plan-valor { min-width: 104px; flex-shrink: 0; text-align: right; font-weight: 700; color: #0a0f18; font-size: 13px; }
+.plan-meta-sola { color: #999; font-weight: 600; }
+.plan-fila.actual .qhist-label { color: #B3253D; }
+.plan-fila.cumple .qhist-fill { background: #66bb6a; }
+.plan-nota-metas { margin: 0 0 10px; }
 .qhist-caption {
   font-size: 12px;
   color: #666;
@@ -2576,6 +2596,7 @@ body.modo-tablet .cli-fila { cursor: default; }
     <details class="mas-seccion mas-libre plegable" data-seccion="res-metas">
     <summary class="mas-titulo">Metas <span class="mas-dato" id="resDatoMetas"></span></summary>
     <div class="goals-container">
+      <div class="goal-ritmo plan-nota-metas" id="metasDelPlan" style="display:none;">En 2027 estas metas salen del Plan 2027.</div>
       <div class="goal-card">
         <div class="goal-header">
           <h3 class="goal-title">Meta Mensual</h3>
@@ -2669,6 +2690,11 @@ body.modo-tablet .cli-fila { cursor: default; }
         </div>
       </div>
     </div>
+    </details>
+
+    <details class="mas-seccion mas-libre plegable solo-personal" data-seccion="res-plan2027">
+      <summary class="mas-titulo">Plan 2027 <span class="mas-dato" id="resDatoPlan"></span></summary>
+      <div id="panelPlan2027"></div>
     </details>
 
     <details class="mas-seccion mas-libre plegable solo-personal" data-seccion="res-desafios">
@@ -3008,9 +3034,11 @@ let listenerCatalogoActivo = null;
 const DIAS_SEMANA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 
                'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const META_MENSUAL = 1680;
-const META_QUINCENAL = 840;
-const META_DIARIA = 56;
+// Metas de siempre. En 2027 el mes en pantalla usa las metas del Plan 2027 (ver PLAN_2027 más abajo).
+const META_BASE = { mensual: 1680, quincenal: 840, diaria: 56 };
+['MENSUAL', 'QUINCENAL', 'DIARIA'].forEach(k => {
+  Object.defineProperty(globalThis, 'META_' + k, { get: () => metaVigente(k.toLowerCase()), configurable: true });
+});
 // Techo de nómina: la nómina de cada quincena no debería pasar este porcentaje de las ventas (sugerencia de Álvaro Luque)
 const TECHO_NOMINA_PCT = 34;
 
@@ -4957,6 +4985,171 @@ function generarGraficaTendencia() {
   `;
 }
 
+// ---------- PLAN 2027 ----------
+// Proyección de ventas 2027 (documento del 16 de diciembre de 2026). El escenario base es la meta oficial.
+// Por semana, cerámicos, tapicerías y pulidos, servicios y ticket salen de la tabla de metas del documento.
+const PLAN_2027 = {
+  year: 2027,
+  base:        [1290, 1430, 1750, 1650, 1810, 1790, 1960, 1630, 2110, 2180, 2370, 3030],
+  conservador: [990, 1060, 1260, 1160, 1240, 1190, 1280, 1030, 1310, 1330, 1420, 1780],
+  metaAlta:    [1640, 1860, 2330, 2250, 2510, 2530, 2810, 2360, 3100, 3250, 3570, 4610],
+  semana:      [300, 330, 400, 380, 420, 410, 450, 380, 490, 500, 550, 700],
+  ceramicos:   [1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2],
+  tapPulidos:  [3, 4, 7, 6, 3, 3, 5, 2, 5, 6, 7, 12],
+  servicios:   [26, 29, 35, 30, 33, 33, 33, 27, 35, 36, 40, 50],
+  ticket:      [50, 50, 50, 55, 55, 55, 60, 60, 60, 60, 60, 60]
+};
+const sumaPlan = arr => arr.reduce((a, b) => a + b, 0);
+
+// Metas del plan para un mes de 2027 (m = 0..11)
+function planDelMes(m) {
+  const P = PLAN_2027;
+  return {
+    ventas: P.base[m], quincena: Math.round(P.base[m] / 2), semana: P.semana[m],
+    diaria: Math.round(P.semana[m] / 6), ceramicos: P.ceramicos[m], tapPulidos: P.tapPulidos[m],
+    servicios: P.servicios[m], ticket: P.ticket[m]
+  };
+}
+
+// El plan manda en las metas solo cuando el mes en pantalla es de 2027
+function planMesVista() {
+  return (typeof yearActual !== 'undefined' && yearActual === PLAN_2027.year) ? planDelMes(mesActual) : null;
+}
+
+function metaVigente(tipo) {
+  const p = planMesVista();
+  if (p) return tipo === 'mensual' ? p.ventas : tipo === 'quincenal' ? p.quincena : p.diaria;
+  return META_BASE[tipo];
+}
+
+// Lo vendido en un mes: ventas, servicios, cerámicos, tapicerías y pulidos.
+// Usa lo guardado en este teléfono; null si ese mes no tiene datos aquí.
+function resumenMesPlan(y, m) {
+  let dm = null;
+  if (y === yearActual && m === mesActual) dm = datos;
+  else {
+    try { dm = JSON.parse(localStorage.getItem(`andrade_${y}_${m}`) || 'null'); } catch (e) { dm = null; }
+  }
+  if (!dm) return null;
+  const r = { ventas: 0, servicios: 0, ceramicos: 0, tapPulidos: 0 };
+  Object.keys(dm).forEach(dia => {
+    const d = dm[dia];
+    if (!d || !d.abierto) return;
+    r.ventas += parseFloat(d.ingreso) || 0;
+    if (Array.isArray(d.ventasDetalle) && d.ventasDetalle.length) {
+      r.servicios += d.ventasDetalle.length;
+      d.ventasDetalle.forEach(v => {
+        const n = normalizarTexto(v && v.servicio);
+        if (n.includes('ceramic')) r.ceramicos++;
+        else if (n.includes('tapicer') || n.includes('pulido')) r.tapPulidos++;
+      });
+    } else {
+      r.servicios += parseInt(d.servicios) || 0;
+    }
+  });
+  return r;
+}
+
+// Días de lunes a sábado de un mes, y cuántos ya pasaron hasta 'hasta' (incluido)
+function diasHabilesMes(y, m, hasta) {
+  const fin = new Date(y, m + 1, 0).getDate();
+  let total = 0, pasados = 0;
+  for (let d = 1; d <= fin; d++) {
+    if (new Date(y, m, d).getDay() === 0) continue;
+    total++;
+    if (hasta && d <= hasta) pasados++;
+  }
+  return { total, pasados };
+}
+
+const fmtPlan = n => '$' + Math.round(n).toLocaleString('en-US');
+
+function renderPlan2027() {
+  const cont = document.getElementById('panelPlan2027');
+  if (!cont) return;
+  const P = PLAN_2027, Y = P.year;
+  const hoy = new Date();
+  const yaEmpezo = hoy.getFullYear() >= Y;
+  const totalBase = sumaPlan(P.base);
+
+  // Lo vendido en 2027, mes por mes
+  const reales = P.base.map((_, m) => resumenMesPlan(Y, m));
+  const vendidoAno = reales.reduce((t, r) => t + (r ? r.ventas : 0), 0);
+  const pctAno = Math.round(vendidoAno / totalBase * 100);
+
+  // Lo que el plan pedía hasta hoy (meses cerrados + la parte del mes en curso)
+  let lineaRitmo = `Empieza el 1 de enero. La meta de enero es ${fmtPlan(P.base[0])}.`;
+  if (yaEmpezo) {
+    const mesHoy = hoy.getFullYear() > Y ? 12 : hoy.getMonth();
+    let planFecha = 0, realFecha = 0;
+    for (let m = 0; m < Math.min(mesHoy, 12); m++) { planFecha += P.base[m]; realFecha += reales[m] ? reales[m].ventas : 0; }
+    if (mesHoy < 12) {
+      const dh = diasHabilesMes(Y, mesHoy, hoy.getDate());
+      planFecha += P.base[mesHoy] * (dh.total ? dh.pasados / dh.total : 0);
+      realFecha += reales[mesHoy] ? reales[mesHoy].ventas : 0;
+    }
+    const dif = Math.round(realFecha - planFecha);
+    lineaRitmo = dif >= 0
+      ? `Vas <strong style="color:#2e7d32;">${fmtPlan(dif)} arriba</strong> de lo que el plan pedía a la fecha.`
+      : `Vas <strong>${fmtPlan(-dif)} abajo</strong> de lo que el plan pedía a la fecha (${fmtPlan(planFecha)}).`;
+  }
+
+  // El mes que se muestra en detalle: el mes en pantalla si es de 2027; si no, enero
+  const mDet = (yearActual === Y) ? mesActual : 0;
+  const pm = planDelMes(mDet);
+  const rm = (yearActual === Y) ? (reales[mDet] || { ventas: 0, servicios: 0, ceramicos: 0, tapPulidos: 0 }) : null;
+  const ticketReal = rm && rm.servicios > 0 ? rm.ventas / rm.servicios : 0;
+  const pctMes = rm ? Math.min(100, Math.round(rm.ventas / pm.ventas * 100)) : 0;
+  const tile = (etq, real, meta, esDinero) => {
+    const ok = real !== null && real >= meta;
+    const realTxt = real === null ? '' : `<span class="plan-tile-real${ok ? ' ok' : ''}">${esDinero ? fmtPlan(real) : real}</span><span class="plan-tile-de"> de </span>`;
+    return `<div class="plan-tile"><div class="plan-tile-etq">${etq}</div><div class="plan-tile-val">${realTxt}${esDinero ? fmtPlan(meta) : meta}</div></div>`;
+  };
+
+  const filas = P.base.map((meta, m) => {
+    const r = reales[m];
+    const futuro = !yaEmpezo || (hoy.getFullYear() === Y && m > hoy.getMonth());
+    const pct = r ? Math.min(100, r.ventas / meta * 100) : 0;
+    const cumple = r && r.ventas >= meta;
+    const actual = yaEmpezo && hoy.getFullYear() === Y && m === hoy.getMonth();
+    const valor = (!r || futuro) ? `<span class="plan-meta-sola">${fmtPlan(meta)}</span>` : `${fmtPlan(r.ventas)}<span class="plan-meta-sola"> / ${fmtPlan(meta)}</span>`;
+    return `<div class="qhist-row plan-fila${actual ? ' actual' : ''}${cumple ? ' cumple' : ''}">
+      <span class="qhist-label">${MESES_CORTOS[m]}</span>
+      <span class="qhist-track"><span class="qhist-fill" style="display:block; width:${pct.toFixed(1)}%;"></span></span>
+      <span class="plan-valor">${valor}</span>
+    </div>`;
+  }).join('');
+
+  cont.innerHTML = `
+    <div class="plan-card">
+      <div class="plan-etq">Meta del año · escenario base</div>
+      <div class="plan-total">${yaEmpezo ? `${fmtPlan(vendidoAno)} <span class="plan-de">de ${fmtPlan(totalBase)}</span>` : fmtPlan(totalBase)}</div>
+      ${yaEmpezo ? `<div class="goal-progress-bar"><div class="goal-progress-fill" style="width:${Math.min(pctAno, 100)}%"></div></div>` : ''}
+      <div class="plan-linea">${lineaRitmo}</div>
+      <div class="plan-escenarios">Piso ${fmtPlan(Math.round(sumaPlan(P.conservador) / 50) * 50)} · Base ${fmtPlan(totalBase)} · Meta alta ${fmtPlan(Math.round(sumaPlan(P.metaAlta) / 50) * 50)}</div>
+    </div>
+    <div class="plan-card">
+      <div class="plan-etq">${MESES[mDet]} ${Y}${yearActual === Y ? '' : ' · el primer mes'}</div>
+      <div class="plan-total">${rm ? `${fmtPlan(rm.ventas)} <span class="plan-de">de ${fmtPlan(pm.ventas)}</span>` : fmtPlan(pm.ventas)}</div>
+      ${rm ? `<div class="goal-progress-bar"><div class="goal-progress-fill" style="width:${pctMes}%"></div></div>` : ''}
+      <div class="plan-linea">Por quincena ${fmtPlan(pm.quincena)} · por semana ${fmtPlan(pm.semana)}</div>
+      <div class="plan-tiles">
+        ${tile('Cerámicos', rm ? rm.ceramicos : null, pm.ceramicos)}
+        ${tile('Tapicerías y pulidos', rm ? rm.tapPulidos : null, pm.tapPulidos)}
+        ${tile('Servicios', rm ? rm.servicios : null, pm.servicios)}
+        ${tile('Ticket promedio', rm ? Math.round(ticketReal) : null, pm.ticket, true)}
+      </div>
+    </div>
+    <div class="plan-card">
+      <div class="plan-etq">Mes por mes</div>
+      ${filas}
+      <div class="qhist-caption">En verde los meses que llegaron a la meta. Las metas de Resumen siguen este plan en 2027.</div>
+    </div>`;
+
+  const dato = document.getElementById('resDatoPlan');
+  if (dato) dato.textContent = yaEmpezo ? `${pctAno}% del año` : fmtPlan(totalBase);
+}
+
 // GOALS FUNCTIONS
 let metas = {
   mensual: 1680,
@@ -4980,6 +5173,7 @@ function guardarMetas() {
 }
 
 function editarMeta(tipo) {
+  if (planMesVista()) return; // en 2027 las metas salen del Plan 2027
   const input = document.getElementById(`meta${tipo.charAt(0).toUpperCase() + tipo.slice(1)}`);
   const card = input.closest ? input.closest('.goal-card') : null;
   const boton = card ? card.querySelector('.goal-edit') : null;
@@ -5013,9 +5207,26 @@ function textoFaltaMeta(idLinea, falta) {
 }
 
 function actualizarMetas() {
-  metas.mensual = parseFloat(document.getElementById('metaMensual').value) || 1680;
-  metas.quincenal = parseFloat(document.getElementById('metaQuincenal').value) || 840;
-  metas.diaria = parseFloat(document.getElementById('metaDiaria').value) || 56;
+  const planM = planMesVista();
+  const inMen = document.getElementById('metaMensual');
+  const inQui = document.getElementById('metaQuincenal');
+  const inDia = document.getElementById('metaDiaria');
+  if (planM) {
+    // 2027: las metas salen del plan; las de siempre se quedan guardadas sin tocar
+    inMen.value = planM.ventas; inQui.value = planM.quincena; inDia.value = planM.diaria;
+  } else {
+    if (inMen.dataset.plan) { inMen.value = metas.mensual; inQui.value = metas.quincenal; inDia.value = metas.diaria; }
+    metas.mensual = parseFloat(inMen.value) || 1680;
+    metas.quincenal = parseFloat(inQui.value) || 840;
+    metas.diaria = parseFloat(inDia.value) || 56;
+  }
+  [inMen, inQui, inDia].forEach(i => { if (planM) i.dataset.plan = '1'; else delete i.dataset.plan; });
+  document.querySelectorAll('#tab-resumen .goal-edit').forEach(b => { b.style.display = planM ? 'none' : ''; });
+  const notaPlan = document.getElementById('metasDelPlan');
+  if (notaPlan) notaPlan.style.display = planM ? '' : 'none';
+  const metaMen = planM ? planM.ventas : metas.mensual;
+  const metaQui = planM ? planM.quincena : metas.quincenal;
+  const metaDia = planM ? planM.diaria : metas.diaria;
   
   let ingresoTotal = 0, diasTrabajados = 0, ingresoHoy = 0, diasQueQuedan = 0;
   const hoy = new Date();
@@ -5050,14 +5261,14 @@ function actualizarMetas() {
   });
   
   // Meta Mensual
-  const pctMensual = (ingresoTotal / metas.mensual * 100).toFixed(0);
-  const faltaMensual = Math.max(0, metas.mensual - ingresoTotal);
+  const pctMensual = (ingresoTotal / metaMen * 100).toFixed(0);
+  const faltaMensual = Math.max(0, metaMen - ingresoTotal);
   document.getElementById('metaMensualActual').textContent = `$${ingresoTotal.toFixed(0)}`;
   document.getElementById('progressMensual').style.width = Math.min(pctMensual, 100) + '%';
   document.getElementById('pctMensual').textContent = pctMensual + '%';
   const datoMetas = document.getElementById('resDatoMetas');
   if (datoMetas) datoMetas.textContent = `Mes ${pctMensual}%`;
-  textoFaltaMeta('faltaMensualLinea', metas.mensual - ingresoTotal);
+  textoFaltaMeta('faltaMensualLinea', metaMen - ingresoTotal);
   const ritmo = document.getElementById('ritmoMensual');
   if (ritmo) {
     ritmo.innerHTML = (esMesEnCurso && faltaMensual > 0 && diasQueQuedan > 0)
@@ -5072,12 +5283,12 @@ function actualizarMetas() {
   else progMensual.className = 'goal-progress-fill danger';
   
   // Meta Quincenal
-  const pctQuincenal = (ingresoQuincenaActual / metas.quincenal * 100).toFixed(0);
-  const faltaQuincenal = Math.max(0, metas.quincenal - ingresoQuincenaActual);
+  const pctQuincenal = (ingresoQuincenaActual / metaQui * 100).toFixed(0);
+  const faltaQuincenal = Math.max(0, metaQui - ingresoQuincenaActual);
   document.getElementById('metaQuincenalActual').textContent = `$${ingresoQuincenaActual.toFixed(0)}`;
   document.getElementById('progressQuincenal').style.width = Math.min(pctQuincenal, 100) + '%';
   document.getElementById('pctQuincenal').textContent = pctQuincenal + '%';
-  textoFaltaMeta('faltaQuincenalLinea', metas.quincenal - ingresoQuincenaActual);
+  textoFaltaMeta('faltaQuincenalLinea', metaQui - ingresoQuincenaActual);
   
   const progQuincenal = document.getElementById('progressQuincenal');
   if (pctQuincenal >= 100) progQuincenal.className = 'goal-progress-fill';
@@ -5087,7 +5298,7 @@ function actualizarMetas() {
   
   // Meta Diaria
   const promedio = diasTrabajados > 0 ? (ingresoTotal / diasTrabajados) : 0;
-  const pctDiaria = (ingresoHoy / metas.diaria * 100).toFixed(0);
+  const pctDiaria = (ingresoHoy / metaDia * 100).toFixed(0);
   document.getElementById('metaDiariaActual').textContent = `$${ingresoHoy.toFixed(0)}`;
   document.getElementById('progressDiaria').style.width = Math.min(pctDiaria, 100) + '%';
   document.getElementById('promedioDiario').textContent = `$${promedio.toFixed(0)}`;
@@ -5098,6 +5309,7 @@ function actualizarMetas() {
   else if (pctDiaria >= 40) progDiaria.className = 'goal-progress-fill warning';
   else progDiaria.className = 'goal-progress-fill danger';
   if (typeof renderDesafios === 'function') renderDesafios();
+  renderPlan2027();
 }
 
 // ---------- DESAFÍOS DEL MES ----------
