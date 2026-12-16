@@ -140,21 +140,21 @@
 <div class="ag-fondo" id="agFondo">
   <div class="ag" role="dialog" aria-modal="true" aria-labelledby="agTitulo">
     <div class="ag-top"><b id="agTitulo">Agendar cita</b><button class="ag-x" id="agCerrar" type="button" aria-label="Cerrar">×</button></div>
-    <p class="ag-sub">Elegí lo que necesitás y te escribimos para confirmar.</p>
+    <p class="ag-sub">Elija lo que necesita y le escribimos para confirmar.</p>
     <div class="paso" id="pasoServicio"><i>1</i>Servicio</div>
     <div id="agServicios"></div>
     <div id="agTamanoBox">
-      <div class="paso" id="pasoTamano"><i>2</i>Tu vehículo</div>
+      <div class="paso" id="pasoTamano"><i>2</i>Su vehículo</div>
       <div class="chips" id="agTamano"></div>
     </div>
     <div class="paso" id="pasoDia"><i>3</i>¿Qué día?</div>
     <div class="chips dias" id="agDia"></div>
     <div class="paso" id="pasoHora"><i>4</i>¿A qué hora?</div>
     <div class="chips horas" id="agHora"></div>
-    <div class="paso" id="pasoNombre"><i>5</i>Tu nombre <span style="font-weight:500;color:var(--muted)">(opcional)</span></div>
+    <div class="paso" id="pasoNombre"><i>5</i>Su nombre <span style="font-weight:500;color:var(--muted)">(opcional)</span></div>
     <input id="agNombre" type="text" autocomplete="given-name" maxlength="40" placeholder="Ej. Ana">
     <button class="ag-enviar" id="agEnviar" type="button" disabled>Enviar por WhatsApp</button>
-    <p class="ag-nota" id="agNota">Elegí el servicio y el día. Te confirmamos la cita por WhatsApp.</p>
+    <p class="ag-nota" id="agNota">Elija el servicio y el día. Le confirmamos la cita por WhatsApp.</p>
   </div>
 </div>
 
@@ -401,17 +401,17 @@
     var dia = dias.filter(function (d) { return d.clave === ag.dia; })[0];
     var horas = dia ? horasDelDia(dia, g) : [];
     if (ag.hora !== '' && (horas.indexOf(ag.hora) < 0 || horaLlena(dia, ag.hora, g))) ag.hora = '';
-    if (!dia) $('agHora').innerHTML = '<p class="ag-vacio">Elegí primero el día.</p>';
+    if (!dia) $('agHora').innerHTML = '<p class="ag-vacio">Elija primero el día.</p>';
     else chips($('agHora'), horas.map(function (m) {
       var lleno = horaLlena(dia, m, g);
       return { valor: m, texto: textoHora(m), sub: lleno ? 'Lleno' : '', lleno: lleno };
     }), ag.hora,
       function (v) { ag.hora = v; pintarAgenda(); });
     $('pasoHora').classList.toggle('listo', ag.hora !== '');
-    var falta = !g ? 'Elegí el servicio.' : (precios.length > 1 && ag.tamano < 0) ? 'Elegí tu tipo de vehículo.' :
-      !ag.dia ? 'Elegí el día.' : ag.hora === '' ? 'Elegí la hora.' : '';
+    var falta = !g ? 'Elija el servicio.' : (precios.length > 1 && ag.tamano < 0) ? 'Elija su tipo de vehículo.' :
+      !ag.dia ? 'Elija el día.' : ag.hora === '' ? 'Elija la hora.' : '';
     $('agEnviar').disabled = !!falta;
-    $('agNota').textContent = falta || 'Te confirmamos la cita por WhatsApp.';
+    $('agNota').textContent = falta || 'Le confirmamos la cita por WhatsApp.';
   }
   function mensajeAgenda() {
     var g = ag.grupos[ag.servicio];
@@ -521,7 +521,7 @@
     var grupos = (datos && datos.grupos) || [];
     var info = (datos && datos.info) || {};
     if (!grupos.length) {
-      cont.innerHTML = '<div class="estado">El catálogo todavía no está listo. Escribinos por WhatsApp.</div>';
+      cont.innerHTML = '<div class="estado">El catálogo todavía no está listo. Escríbanos por WhatsApp.</div>';
       return;
     }
     var categorias = [];
@@ -533,7 +533,7 @@
     });
     var intros = {};
     ((datos && datos.categorias) || []).forEach(function (c) { if (c && c.nombre && c.intro) intros[c.nombre] = c.intro; });
-    var html = '<p class="hint">Tocá una categoría para ver sus servicios y precios.</p>';
+    var html = '<p class="hint">Toque una categoría para ver los servicios y precios.</p>';
     categorias.forEach(function (c) {
       var lista = porCategoria[c];
       html += '<details class="cat"><summary><span class="cat-t">' + esc(c) + '<small>' + lista.length +
@@ -552,8 +552,8 @@
     var wa = linkWhatsApp(info.whatsapp, 'Hola, quiero agendar una cita');
     var web = linkWeb(info.web);
     if (wa || web) {
-      html += '<div class="cta">' + (wa ? '<button class="wa" type="button" data-agendar="-1">Agendá tu cita</button>' : '') +
-        (web ? '<a class="web" href="' + esc(web) + '" target="_blank" rel="noopener">Visitá nuestra web</a>' : '') + '</div>';
+      html += '<div class="cta">' + (wa ? '<button class="wa" type="button" data-agendar="-1">Agende su cita</button>' : '') +
+        (web ? '<a class="web" href="' + esc(web) + '" target="_blank" rel="noopener">Visite nuestra web</a>' : '') + '</div>';
     }
     html += '<footer><b>Andrade Detailing</b>' + (info.direccion ? '<br>' + esc(info.direccion) : '') +
       (info.whatsapp ? '<br>WhatsApp: ' + esc(info.whatsapp) : '') + (info.web ? ' · ' + esc(info.web) : '') + '</footer>';
@@ -604,7 +604,7 @@
   if (guardado) pintar(guardado);
 
   function sinConexion() {
-    if (!guardado) cont.innerHTML = '<div class="estado">No se pudo cargar el catálogo. Revisá tu conexión e intentá de nuevo.</div>';
+    if (!guardado) cont.innerHTML = '<div class="estado">No se pudo cargar el catálogo. Revise su conexión e intente de nuevo.</div>';
   }
   if (typeof firebase === 'undefined') { sinConexion(); return; }
   try {
