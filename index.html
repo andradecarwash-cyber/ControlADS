@@ -1836,6 +1836,9 @@ details.plegable:has(> #panelProyeccion:empty) { display: none; }
 }
 .caja-queda.negativo .caja-queda-valor { color: #B3253D; }
 .caja-queda-sub { font-size: 12px; color: #666; }
+.caja-queda-desglose { display: flex; justify-content: center; gap: 18px; margin: 2px 0 6px; font-size: 14px; color: #333; }
+.caja-queda-desglose strong { font-weight: 700; }
+.caja-queda-desglose .neg { color: #B3253D; }
 
 .caja-quincena-vacia {
   display: flex;
@@ -5265,10 +5268,16 @@ function renderCaja() {
   const totalSalio = sumaPagos(pagosDelMes().filter(saleDeCaja));
   const conTarjeta = sumaPagos(pagosDelMes().filter(p => !saleDeCaja(p)));
   const queda = totalEntro - totalSalio;
+  // Desglose: efectivo (pagos en efectivo o sin dato salen de aquí) y cuenta (pagos con Cuenta)
+  const pagosSalen = pagosDelMes().filter(saleDeCaja);
+  const quedaEfectivo = efectivo - sumaPagos(pagosSalen.filter(p => p.desde !== 'cuenta'));
+  const quedaCuenta = totalTransf - sumaPagos(pagosSalen.filter(p => p.desde === 'cuenta'));
+  const montoDesglose = v => `<strong${v < -0.005 ? ' class="neg"' : ''}>${v < -0.005 ? '-' : ''}$${Math.abs(v).toFixed(2)}</strong>`;
   const quedaHTML = `
       <div class="caja-queda${queda < -0.005 ? ' negativo' : ''}">
         <div class="caja-queda-label">Queda en caja</div>
         <div class="caja-queda-valor">${queda < -0.005 ? '-' : ''}$${Math.abs(queda).toFixed(2)}</div>
+        <div class="caja-queda-desglose"><span>Efectivo ${montoDesglose(quedaEfectivo)}</span><span>Cuenta ${montoDesglose(quedaCuenta)}</span></div>
         <div class="caja-queda-sub">Entró $${totalEntro.toFixed(2)} · Salió $${totalSalio.toFixed(2)} en pagos${conTarjeta > 0.005 ? ` · $${conTarjeta.toFixed(2)} con tarjeta` : ''}</div>
       </div>`;
 
