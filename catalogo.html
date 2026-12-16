@@ -45,7 +45,9 @@
   .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;background:var(--red);color:#fff;border-radius:999px;padding:2px 9px;margin-bottom:6px}
   .price{font-size:24px;font-weight:800;color:var(--red);white-space:nowrap;text-align:right}
   .time{color:var(--muted);font-size:13px;margin-top:2px}
+  .gana{font-size:16px;font-weight:600;line-height:1.35;color:var(--text);margin-top:10px}
   .resumen{font-size:14px;color:var(--body);margin-top:8px}
+  .gana+.resumen{margin-top:4px;font-size:13px;color:var(--muted)}
   .cat-intro{font-size:14px;color:var(--body);background:var(--card);border-left:3px solid var(--red);padding:8px 12px;margin:4px 0 14px;border-radius:0 8px 8px 0}
   .tiers{margin-top:10px;display:grid;gap:6px}
   .tier{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-top:1px dashed var(--line);padding-top:6px}
@@ -193,6 +195,7 @@
     html += '<div class="top"><div>' + (g.destacado ? '<div class="tag">Recomendado</div>' : '') +
       '<div class="name">' + esc(g.nombre) + '</div>' + (g.tiempo ? '<div class="time">' + esc(g.tiempo) + '</div>' : '') + '</div>' +
       (precios.length ? '<div class="price">' + (variosPrecios ? 'desde ' : '') + dinero(minimo) + '</div>' : '') + '</div>';
+    if (g.gana) html += '<p class="gana">' + esc(g.gana) + '</p>';
     if (g.resumen) html += '<p class="resumen">' + esc(g.resumen) + '</p>';
     if (variosPrecios) {
       html += '<div class="tiers">' + precios.map(function (p) {

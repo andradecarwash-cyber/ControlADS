@@ -6495,6 +6495,29 @@ function baseYVarianteServicio(nombre) {
   const m = limpio.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
   return m ? { base: m[1].trim(), variante: m[2].trim() } : { base: limpio, variante: '' };
 }
+// Lo que gana el cliente con cada servicio: el resultado, no el proceso (idea de Álvaro Luque)
+const GANA_CLIENTES_BASE = {
+  'Detallado Premium': 'Tu carro impecable por dentro y por fuera, y brillando por meses.',
+  'Detallado Deluxe': 'Ese gusto de subirte a tu carro y sentirlo como nuevo.',
+  'Detallado Basic': 'Tu carro limpio y presentable en una hora.',
+  'Limpieza de Tapicería': 'Asientos limpios y sin olor, para que tu familia viaje cómoda.',
+  'Desmanchado de Vidrios': 'Ves bien cuando llueve, de día y de noche.',
+  'Desmanchado + Cerámico de Vidrios': 'La lluvia resbala del vidrio y manejás viendo claro por 2 años.',
+  'Detallado de Motor': 'Un motor que da gusto enseñar, sobre todo si vas a vender tu carro.',
+  'Lavado de Chasis': 'Sin lodo ni tierra pegada abajo, que con la humedad oxidan.',
+  'Restauración de Faros': 'Ves mejor de noche y tu carro se ve años más nuevo.',
+  'Pulido Deluxe': 'Que tu carro se vea como el día que lo sacaste de la agencia.',
+  'Pulido Basic': 'Tu pintura vuelve a brillar sin pagar un pulido completo.',
+  'Tratamiento Cerámico Deluxe': 'Tu carro brillando como nuevo por años, protegido del sol y la lluvia.',
+  'Tratamiento Cerámico Basic': 'Brillo y protección contra el sol todo el año, y lo lavás más rápido.',
+  'Mantenimiento Premium': 'Tu cerámico vuelve a brillar y a repeler el agua como el primer día.',
+  'Mantenimiento Deluxe': 'Cuidás lo que invertiste en el cerámico, sin arruinarlo con cualquier lavado.',
+  'Mantenimiento Basic': 'Tu carro limpio sin poner en riesgo el cerámico.',
+  'Moto Premium': 'Tu moto lista para lucirse, como recién salida de la agencia.',
+  'Moto Deluxe': 'Tu moto brillando y con la cadena suave para rodar.',
+  'Moto Basic': 'Tu moto limpia y presentable para el día a día.'
+};
+
 function detalleCliente(base) {
   const propio = (paraClientes.grupos || {})[base];
   return propio || DETALLES_CLIENTES_BASE[base] || {};
@@ -6528,6 +6551,7 @@ function gruposCatalogoClientes(incluirOcultos) {
       precios: g.precios,
       tiempo: d.tiempo || '',
       resumen: d.resumen || '',
+      gana: typeof d.gana === 'string' ? d.gana : (GANA_CLIENTES_BASE[g.nombre] || ''),
       incluye: (d.incluye || []).filter(Boolean),
       nota: d.nota || '',
       destacado: !!d.destacado,
@@ -6550,7 +6574,7 @@ function datosCatalogoPublico() {
   return {
     grupos: gruposCatalogoClientes(false).map(g => ({
       categoria: g.categoria, nombre: g.nombre, precios: g.precios,
-      resumen: g.resumen, tiempo: g.tiempo, incluye: g.incluye, nota: g.nota, destacado: g.destacado
+      resumen: g.resumen, gana: g.gana, tiempo: g.tiempo, incluye: g.incluye, nota: g.nota, destacado: g.destacado
     })),
     categorias: Object.keys(INTRO_CATEGORIAS_CLIENTES).map(nombre => ({ nombre, intro: INTRO_CATEGORIAS_CLIENTES[nombre] })),
     info: {
@@ -6826,6 +6850,7 @@ async function editarDetalleCliente(i) {
   if (!g) return;
   const r = await modalFormulario(escHTML(g.nombre), [
     { id: 'precios', tipo: 'info', valor: escHTML(precioCortoCliente(g)) + '<br><span style="font-size:12px;color:#999;">El precio se cambia en Ventas › Editar catálogo.</span>' },
+    { id: 'gana', label: 'Lo que gana el cliente (una línea)', valor: escHTML(g.gana), placeholder: 'Ej. Asientos limpios y sin olor, para que tu familia viaje cómoda.', sinFoco: true },
     { id: 'resumen', label: 'Para quién es (una línea)', valor: escHTML(g.resumen), placeholder: 'Ej. Tu lavado de rutina, por dentro y por fuera.', sinFoco: true },
     { id: 'incluye', tipo: 'textarea', label: 'Qué incluye (uno por línea)', valor: g.incluye.join('\n') },
     { id: 'tiempo', label: 'Tiempo', valor: escHTML(g.tiempo), placeholder: 'Ej. 2 horas aprox.' },
@@ -6836,6 +6861,7 @@ async function editarDetalleCliente(i) {
   if (!r) return;
   paraClientes.grupos = paraClientes.grupos || {};
   paraClientes.grupos[g.nombre] = {
+    gana: String(r.gana || '').trim(),
     resumen: String(r.resumen || '').trim(),
     incluye: String(r.incluye || '').split('\n').map(x => x.trim()).filter(Boolean),
     tiempo: String(r.tiempo || '').trim(),
