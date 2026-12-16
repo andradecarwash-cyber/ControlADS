@@ -69,6 +69,26 @@
   footer{text-align:center;color:var(--muted);font-size:13px;margin-top:34px;line-height:1.7}
   footer b{color:var(--text)}
   .estado{text-align:center;color:var(--muted);font-size:14px;padding:40px 10px}
+  .head-book{display:inline-block;margin-top:16px;background:var(--red);color:#fff;border:0;font:inherit;font-weight:700;font-size:15px;padding:11px 22px;border-radius:12px;cursor:pointer}
+  .book button{flex:1;min-width:140px;border:0;font:inherit;font-size:13px;font-weight:700;padding:10px;border-radius:10px;cursor:pointer}
+  .cta button{flex:1;min-width:200px;border:0;font:inherit;font-weight:700;padding:14px;border-radius:12px;cursor:pointer}
+  .ag-fondo{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
+  .ag-fondo.abierto{display:flex}
+  .ag{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px 18px 24px}
+  .ag-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .ag-top b{font-size:19px}
+  .ag-x{background:none;border:0;font-size:26px;line-height:1;color:var(--muted);cursor:pointer;padding:4px 8px}
+  .ag-lbl{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px}
+  .ag select,.ag input{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--text)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chips.dias{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+  .chip{flex:none;border:1px solid var(--line);background:var(--soft);color:var(--text);font:inherit;font-size:14px;padding:9px 13px;border-radius:10px;cursor:pointer;text-align:center;line-height:1.25}
+  .chip small{display:block;font-size:12px;color:var(--muted)}
+  .chip.sel{border-color:var(--red);background:var(--red-soft);color:var(--red);font-weight:700}
+  .chip.sel small{color:var(--red)}
+  .ag-enviar{display:block;width:100%;margin-top:20px;background:var(--red);color:#fff;border:0;font:inherit;font-weight:700;font-size:16px;padding:14px;border-radius:12px;cursor:pointer}
+  .ag-enviar:disabled{opacity:.45;cursor:default}
+  .ag-nota{font-size:13px;color:var(--muted);text-align:center;margin-top:10px}
   @media(max-width:560px){.price{font-size:21px}}
 </style>
 </head>
@@ -79,10 +99,31 @@
   <div class="zone">Zona Norte · San Miguel</div>
   <h1>Catálogo de Servicios</h1>
   <p class="lead">Cuidado automotriz profesional.</p>
+  <button class="head-book" id="btnAgendarTop" type="button" hidden>Agendar cita</button>
 </header>
 
 <div class="wrap" id="contenido">
   <div class="estado">Cargando el catálogo...</div>
+</div>
+
+<div class="ag-fondo" id="agFondo">
+  <div class="ag" role="dialog" aria-modal="true" aria-labelledby="agTitulo">
+    <div class="ag-top"><b id="agTitulo">Agendar cita</b><button class="ag-x" id="agCerrar" type="button" aria-label="Cerrar">×</button></div>
+    <div class="ag-lbl">Servicio</div>
+    <select id="agServicio"></select>
+    <div id="agTamanoBox">
+      <div class="ag-lbl">Tu vehículo</div>
+      <div class="chips" id="agTamano"></div>
+    </div>
+    <div class="ag-lbl">¿Qué día?</div>
+    <div class="chips dias" id="agDia"></div>
+    <div class="ag-lbl">¿A qué hora?</div>
+    <div class="chips" id="agHora"></div>
+    <div class="ag-lbl">Tu nombre (opcional)</div>
+    <input id="agNombre" type="text" autocomplete="given-name" maxlength="40" placeholder="Ej. Ana">
+    <button class="ag-enviar" id="agEnviar" type="button" disabled>Enviar por WhatsApp</button>
+    <p class="ag-nota" id="agNota">Elegí el servicio y el día. Te confirmamos la cita por WhatsApp.</p>
+  </div>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -116,7 +157,7 @@
   }
   var chev = '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
 
-  function tarjeta(g, info) {
+  function tarjeta(g, info, idx) {
     var precios = (g.precios || []).filter(function (p) { return Number(p.precio) > 0; });
     var minimo = precios.length ? Math.min.apply(null, precios.map(function (p) { return Number(p.precio); })) : 0;
     var variosPrecios = precios.length > 1;
@@ -134,9 +175,118 @@
       html += '<ul>' + g.incluye.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
     }
     if (g.nota) html += '<p class="desc">' + esc(g.nota) + '</p>';
-    var wa = linkWhatsApp(info.whatsapp, 'Hola, quiero agendar el servicio: ' + g.nombre);
-    if (wa) html += '<div class="book"><a class="b-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">Agendar por WhatsApp</a></div>';
+    if (linkWhatsApp(info.whatsapp)) html += '<div class="book"><button class="b-wa" type="button" data-agendar="' + idx + '">Agendar</button></div>';
     return html + '</div>';
+  }
+
+  // ---------- Agendar: arma el mensaje y abre WhatsApp. No guarda nada. ----------
+  var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  var ag = { grupos: [], info: {}, servicio: -1, tamano: -1, dia: '', hora: '' };
+  function $(id) { return document.getElementById(id); }
+  function quitarTildes(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  // Días cerrados según el horario escrito, por ejemplo "Domingo: cerrado"
+  function diasCerrados(horario) {
+    var h = quitarTildes(horario), cerrados = {};
+    DIAS.forEach(function (d, i) {
+      if (new RegExp(quitarTildes(d) + '[^.;]*cerrad').test(h)) cerrados[i] = true;
+    });
+    return cerrados;
+  }
+  function proximosDias(cerrados, cuantos) {
+    var lista = [], d = new Date();
+    d.setHours(12, 0, 0, 0);
+    for (var i = 0; lista.length < cuantos && i < 40; i++) {
+      if (!cerrados[d.getDay()]) {
+        lista.push({
+          clave: d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(),
+          corto: i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : DIAS[d.getDay()].slice(0, 3).replace(/^./, function (c) { return c.toUpperCase(); }),
+          num: d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3),
+          largo: DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()]
+        });
+      }
+      d.setDate(d.getDate() + 1);
+    }
+    return lista;
+  }
+  function preciosDe(g) { return ((g && g.precios) || []).filter(function (p) { return Number(p.precio) > 0; }); }
+  function chips(cont, items, elegido, alElegir) {
+    cont.innerHTML = items.map(function (it, i) {
+      return '<button type="button" class="chip' + (it.valor === elegido ? ' sel' : '') + '" data-i="' + i + '">' +
+        esc(it.texto) + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') + '</button>';
+    }).join('');
+    cont.querySelectorAll('.chip').forEach(function (b) {
+      b.addEventListener('click', function () { alElegir(items[Number(b.getAttribute('data-i'))].valor); });
+    });
+  }
+  var dias = [];
+  function pintarAgenda() {
+    var g = ag.grupos[ag.servicio];
+    var precios = preciosDe(g);
+    $('agServicio').value = String(ag.servicio);
+    $('agTamanoBox').hidden = precios.length < 2;
+    chips($('agTamano'), precios.map(function (p, i) {
+      return { valor: i, texto: String(p.etiqueta || '').replace(/\//g, ' / '), sub: dinero(p.precio) };
+    }), ag.tamano, function (v) { ag.tamano = v; pintarAgenda(); });
+    chips($('agDia'), dias.map(function (d) { return { valor: d.clave, texto: d.corto, sub: d.num }; }),
+      ag.dia, function (v) { ag.dia = v; pintarAgenda(); });
+    chips($('agHora'), [{ valor: 'en la mañana', texto: 'Mañana' }, { valor: 'en la tarde', texto: 'Tarde' }],
+      ag.hora, function (v) { ag.hora = ag.hora === v ? '' : v; pintarAgenda(); });
+    var falta = !g ? 'Elegí el servicio.' : (precios.length > 1 && ag.tamano < 0) ? 'Elegí tu tipo de vehículo.' : !ag.dia ? 'Elegí el día.' : '';
+    $('agEnviar').disabled = !!falta;
+    $('agNota').textContent = falta || 'Te confirmamos la cita por WhatsApp.';
+  }
+  function mensajeAgenda() {
+    var g = ag.grupos[ag.servicio];
+    var precios = preciosDe(g);
+    var p = precios.length > 1 ? precios[ag.tamano] : precios[0];
+    var dia = dias.filter(function (d) { return d.clave === ag.dia; })[0];
+    var lineas = ['Hola, quiero agendar una cita:', '- Servicio: ' + g.nombre + (p && precios.length < 2 ? ' (' + dinero(p.precio) + ')' : '')];
+    if (precios.length > 1 && p) lineas.push('- Vehículo: ' + String(p.etiqueta || '').replace(/\//g, ' / ') + ' (' + dinero(p.precio) + ')');
+    if (dia) lineas.push('- Día: ' + dia.largo + (ag.hora ? ', ' + ag.hora : ''));
+    var nombre = $('agNombre').value.trim();
+    if (nombre) lineas.push('- Nombre: ' + nombre);
+    return lineas.join('\n');
+  }
+  function abrirAgenda(idx) {
+    ag.servicio = idx >= 0 ? idx : -1;
+    ag.tamano = -1; ag.dia = ''; ag.hora = '';
+    dias = proximosDias(diasCerrados(ag.info.horario), 14);
+    pintarAgenda();
+    $('agFondo').classList.add('abierto');
+    document.body.style.overflow = 'hidden';
+  }
+  function cerrarAgenda() {
+    $('agFondo').classList.remove('abierto');
+    document.body.style.overflow = '';
+  }
+  var agendaLista = false;
+  function prepararAgenda(grupos, info, categorias) {
+    ag.grupos = grupos; ag.info = info;
+    var opciones = '<option value="-1">Elegí un servicio</option>';
+    categorias.forEach(function (c) {
+      opciones += '<optgroup label="' + esc(c) + '">' + grupos.map(function (g, i) {
+        return (g.categoria || 'Otros') === c ? '<option value="' + i + '">' + esc(g.nombre) + '</option>' : '';
+      }).join('') + '</optgroup>';
+    });
+    $('agServicio').innerHTML = opciones;
+    var hayWa = !!linkWhatsApp(info.whatsapp);
+    $('btnAgendarTop').hidden = !hayWa;
+    cont.querySelectorAll('[data-agendar]').forEach(function (b) {
+      b.addEventListener('click', function () { abrirAgenda(Number(b.getAttribute('data-agendar'))); });
+    });
+    if (agendaLista) return;
+    agendaLista = true;
+    $('btnAgendarTop').addEventListener('click', function () { abrirAgenda(-1); });
+    $('agCerrar').addEventListener('click', cerrarAgenda);
+    $('agFondo').addEventListener('click', function (e) { if (e.target === $('agFondo')) cerrarAgenda(); });
+    $('agServicio').addEventListener('change', function () { ag.servicio = Number(this.value); ag.tamano = -1; pintarAgenda(); });
+    $('agEnviar').addEventListener('click', function () {
+      if (this.disabled) return;
+      var url = linkWhatsApp(ag.info.whatsapp, mensajeAgenda());
+      if (url) window.open(url, '_blank', 'noopener');
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarAgenda(); });
   }
 
   function pintar(datos) {
@@ -161,7 +311,7 @@
       html += '<details class="cat"><summary><span class="cat-t">' + esc(c) + '<small>' + lista.length +
         (lista.length === 1 ? ' servicio' : ' servicios') + '</small></span>' + chev + '</summary><div class="cat-body">' +
         (intros[c] ? '<p class="cat-intro">' + esc(intros[c]) + '</p>' : '') +
-        lista.map(function (g) { return tarjeta(g, info); }).join('') + '</div></details>';
+        lista.map(function (g) { return tarjeta(g, info, grupos.indexOf(g)); }).join('') + '</div></details>';
     });
 
     var avisos = (info.avisos || []).filter(Boolean);
@@ -174,12 +324,13 @@
     var wa = linkWhatsApp(info.whatsapp, 'Hola, quiero agendar una cita');
     var web = linkWeb(info.web);
     if (wa || web) {
-      html += '<div class="cta">' + (wa ? '<a class="wa" href="' + esc(wa) + '" target="_blank" rel="noopener">Agendá por WhatsApp</a>' : '') +
+      html += '<div class="cta">' + (wa ? '<button class="wa" type="button" data-agendar="-1">Agendá tu cita</button>' : '') +
         (web ? '<a class="web" href="' + esc(web) + '" target="_blank" rel="noopener">Visitá nuestra web</a>' : '') + '</div>';
     }
     html += '<footer><b>Andrade Detailing</b>' + (info.direccion ? '<br>' + esc(info.direccion) : '') +
       (info.whatsapp ? '<br>WhatsApp: ' + esc(info.whatsapp) : '') + (info.web ? ' · ' + esc(info.web) : '') + '</footer>';
     cont.innerHTML = html;
+    prepararAgenda(grupos, info, categorias);
 
     // Una sola categoría abierta a la vez
     cont.querySelectorAll('details.cat > summary').forEach(function (sum) {
