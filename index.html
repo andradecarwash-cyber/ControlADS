@@ -1845,6 +1845,14 @@ details.plegable:has(> #panelProyeccion:empty) { display: none; }
 .ahorro-total-label { font-size: 12px; color: #555; }
 .ahorro-total-valor { font-size: 18px; font-weight: 700; color: #1f5f99; margin-top: 2px; }
 .ahorro-nota { font-size: 12px; color: #888; margin: 0 0 10px; text-align: center; }
+.ahorro-bloque { border-top: 1px solid #eee; padding: 10px 0 4px; margin-top: 6px; }
+.ahorro-bloque-titulo { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; color: #333; margin-bottom: 6px; }
+.ahorro-link { background: none; border: none; color: #1f5f99; font-family: inherit; font-size: 13px; font-weight: 700; padding: 4px 0; cursor: pointer; }
+.ahorro-fila { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: #444; padding: 4px 0; }
+.ahorro-fila .ok { color: #2e7d32; font-weight: 700; }
+.ahorro-fila .pend { color: #B3253D; font-weight: 700; }
+.ahorro-fila-sub { font-size: 11px; color: #999; }
+.ahorro-est { font-size: 11px; color: #999; text-align: center; margin-top: 2px; }
 
 .caja-quincena-vacia {
   display: flex;
@@ -4641,6 +4649,8 @@ async function importarDatos() {
         quincenal: metasImportadas.quincenal || (metasImportadas.semanal ? metasImportadas.semanal * 2 : 840),
         diaria: metasImportadas.diaria || 56
       };
+      if (metasImportadas.ahorroPct) metas.ahorroPct = metasImportadas.ahorroPct;
+      if (Array.isArray(metasImportadas.cuentasAhorro)) metas.cuentasAhorro = metasImportadas.cuentasAhorro;
       guardarMetas();
       
       // Reflejar las metas importadas en los inputs del tab Metas
@@ -5229,6 +5239,7 @@ function renderCaja() {
 
   // Ventas vs. lo registrado en caja, por quincena del mes que se está viendo
   let faltanRegistrar = 0;
+  const metaQuincenas = [];
   const quincenasHTML = [1, 2].map(q => {
     const { inicio, fin } = rangoQuincena(q);
     let ventas = 0;
@@ -5259,6 +5270,7 @@ function renderCaja() {
       ? `<div class="caja-quincena-fila"><span>Depósitos a ahorro</span><span>- $${ahorroQ.toFixed(2)}</span></div>`
       : '';
     const restoQ = enCaja - pagosQ - ahorroQ;
+    metaQuincenas.push({ q, inicio, fin, base: enCaja - pagosQ, depositado: ahorroQ });
     const quedaEnCaja = (pagosQ > 0 || ahorroQ > 0)
       ? `<div class="caja-quincena-resultado" style="color:#333;">Queda en caja ${restoQ < 0 ? '-' : ''}$${Math.abs(restoQ).toFixed(2)}</div>`
       : '';
@@ -5325,7 +5337,7 @@ function renderCaja() {
       ${bancosHTML}
       ${listaHTML || '<div style="text-align:center; padding:16px 0 4px; color:#999; font-size:13px;">Nada registrado en caja este mes</div>'}
     </div>`)}
-    ${seccionPlegable('caja-ahorro', 'Ahorrado', `$${ahorradoTotal().toFixed(2)}`, ahorroHTML(depositosMes, ahorroMes))}`;
+    ${seccionPlegable('caja-ahorro', 'Ahorrado', datoAhorrado(metaQuincenas), ahorroHTML(depositosMes, ahorroMes, metaQuincenas))}`;
 }
 
 // ===== AHORRO: dinero que sale de la caja para guardarlo (no es gasto) =====
@@ -5333,7 +5345,130 @@ const esDeposito = c => c && c.tipo === 'deposito';
 function ahorradoTotal() {
   return caja.filter(esDeposito).reduce((s, c) => s + (parseFloat(c.monto) || 0), 0);
 }
-function ahorroHTML(depositosMes, ahorroMes) {
+// Cuentas de ahorro con su tasa y meta de ahorro por quincena: se guardan con las metas (se sincronizan en la nube)
+function cuentasAhorro() { return Array.isArray(metas.cuentasAhorro) ? metas.cuentasAhorro : []; }
+function pctMetaAhorro() { const v = parseFloat(metas.ahorroPct); return v > 0 ? v : 0; }
+// Un depósito pertenece a una cuenta si "dónde se guardó" coincide con su nombre
+function depositosDeCuenta(cta) {
+  const k = normalizarTexto(cta.nombre || '');
+  return caja.filter(c => esDeposito(c) && normalizarTexto(c.donde || '') === k);
+}
+// Interés simple estimado: monto x tasa anual x días depositado / 365
+function interesEstimado(depositos, tasa, hoy) {
+  hoy = hoy || new Date();
+  const h = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  return depositos.reduce((s, c) => {
+    const dias = Math.max(0, Math.round((h - new Date(c.fecha + 'T00:00:00')) / 86400000));
+    return s + (parseFloat(c.monto) || 0) * (parseFloat(tasa) || 0) / 100 * dias / 365;
+  }, 0);
+}
+// Meta de cada quincena: el % de lo que quedó (lo registrado menos los pagos). Cerrada = ya pasó su último día
+function metasAhorroQuincenas(metaQuincenas, hoy) {
+  const pct = pctMetaAhorro();
+  if (!pct) return [];
+  hoy = hoy || new Date();
+  const mesVisto = yearActual * 12 + mesActual, mesHoy = hoy.getFullYear() * 12 + hoy.getMonth();
+  return metaQuincenas
+    .filter(m => mesVisto < mesHoy || (mesVisto === mesHoy && hoy.getDate() >= m.inicio))
+    .map(m => {
+      const meta = Math.round(Math.max(0, m.base) * pct) / 100;
+      const cerrada = mesVisto < mesHoy || hoy.getDate() > m.fin;
+      return { ...m, meta, cerrada, falta: Math.max(0, meta - m.depositado) };
+    });
+}
+function datoAhorrado(metaQuincenas) {
+  const total = `$${ahorradoTotal().toFixed(2)}`;
+  const falta = metasAhorroQuincenas(metaQuincenas).filter(m => m.cerrada).reduce((s, m) => s + m.falta, 0);
+  return falta > 0.005 ? `${total} · te toca $${falta.toFixed(2)}` : total;
+}
+function metaAhorroHTML(metaQuincenas) {
+  const pct = pctMetaAhorro();
+  if (!pct) {
+    return `<div class="ahorro-bloque"><div class="ahorro-bloque-titulo"><span>Meta por quincena</span><button class="ahorro-link" onclick="editarMetaAhorro()">Fijar meta</button></div></div>`;
+  }
+  const filas = metasAhorroQuincenas(metaQuincenas).map(m => {
+    const estado = m.falta < 0.005
+      ? `<span class="ok">Listo ✓</span>`
+      : m.cerrada
+        ? `<span class="pend">Te toca $${m.falta.toFixed(2)}</span>`
+        : `<span>Va en $${m.meta.toFixed(2)}</span>`;
+    return `<div class="ahorro-fila"><div>Quincena ${m.q}<div class="ahorro-fila-sub">Meta $${m.meta.toFixed(2)} · depositaste $${m.depositado.toFixed(2)}</div></div>${estado}</div>`;
+  }).join('');
+  return `
+    <div class="ahorro-bloque">
+      <div class="ahorro-bloque-titulo"><span>Meta: ${pct}% de lo que queda</span><button class="ahorro-link" onclick="editarMetaAhorro()">Cambiar</button></div>
+      ${filas || '<div class="ahorro-fila-sub">Todavía no empieza la quincena</div>'}
+    </div>`;
+}
+function cuentasAhorroHTML() {
+  const ctas = cuentasAhorro();
+  let totalInt = 0;
+  const filas = ctas.map(cta => {
+    const deps = depositosDeCuenta(cta);
+    const ahorrado = deps.reduce((s, c) => s + (parseFloat(c.monto) || 0), 0);
+    const interes = interesEstimado(deps, cta.tasa);
+    totalInt += interes;
+    return `
+      <div class="ahorro-fila">
+        <div>${escHTML(cta.nombre)} · ${parseFloat(cta.tasa) || 0}% anual<div class="ahorro-fila-sub">$${ahorrado.toFixed(2)} ahorrado · +$${interes.toFixed(2)} en intereses</div></div>
+        <button class="caja-item-del" aria-label="Opciones" onclick="editarCuentaAhorro('${cta.id}')">⋯</button>
+      </div>`;
+  }).join('');
+  return `
+    <div class="ahorro-bloque">
+      <div class="ahorro-bloque-titulo"><span>Cuentas de ahorro</span><button class="ahorro-link" onclick="editarCuentaAhorro()">+ Cuenta</button></div>
+      ${filas}
+      ${ctas.length ? `<div class="ahorro-est">Intereses estimados: +$${totalInt.toFixed(2)}</div>` : ''}
+    </div>`;
+}
+
+async function editarMetaAhorro() {
+  const v = await modalInput('Meta de ahorro por quincena',
+    'Qué porcentaje de lo que queda en cada quincena quieres depositar. Deja vacío para quitar la meta.',
+    { tipo: 'number', valor: pctMetaAhorro() || 10, textoConfirmar: 'Guardar' });
+  if (v === null) return;
+  const n = parseFloat(v);
+  if (String(v).trim() === '' || !(n > 0)) delete metas.ahorroPct;
+  else if (n > 100) { mostrarToast('Usa un porcentaje entre 1 y 100', 'error'); return; }
+  else metas.ahorroPct = Math.round(n * 10) / 10;
+  guardarMetas();
+  renderCaja();
+}
+
+async function editarCuentaAhorro(id) {
+  const ctas = cuentasAhorro();
+  const cta = id ? ctas.find(c => c.id === id) : null;
+  const campos = [
+    { id: 'nombre', label: 'Nombre', valor: cta ? cta.nombre : '', placeholder: 'Ej. Multimoney' },
+    { id: 'tasa', label: 'Tasa anual (%)', tipo: 'number', valor: cta ? cta.tasa : '', placeholder: '3.5' }
+  ];
+  if (cta) campos.push({ id: 'quitar', tipo: 'checkbox', label: 'Quitar esta cuenta (los depósitos se quedan)' });
+  const r = await modalFormulario(cta ? 'Cuenta de ahorro' : 'Nueva cuenta de ahorro', campos, 'Guardar');
+  if (!r) return;
+  if (cta && r.quitar) {
+    metas.cuentasAhorro = ctas.filter(c => c.id !== cta.id);
+  } else {
+    const nombre = (r.nombre || '').trim();
+    const tasa = parseFloat(r.tasa);
+    if (!nombre) { mostrarToast('Escribe el nombre de la cuenta', 'error'); return; }
+    if (isNaN(tasa) || tasa < 0 || tasa > 100) { mostrarToast('Escribe la tasa anual, por ejemplo 3.5', 'error'); return; }
+    if (ctas.some(c => c !== cta && normalizarTexto(c.nombre) === normalizarTexto(nombre))) { mostrarToast('Ya hay una cuenta con ese nombre', 'error'); return; }
+    if (cta) {
+      // Si cambia el nombre, los depósitos de esa cuenta lo siguen
+      if (normalizarTexto(cta.nombre) !== normalizarTexto(nombre)) {
+        depositosDeCuenta(cta).forEach(c => { c.donde = nombre; });
+        guardarCaja();
+      }
+      metas.cuentasAhorro = ctas.map(c => c.id === cta.id ? { ...c, nombre, tasa } : c);
+    } else {
+      metas.cuentasAhorro = [...ctas, { id: 'cta_' + Date.now().toString(36), nombre, tasa }];
+    }
+  }
+  guardarMetas();
+  renderCaja();
+}
+
+function ahorroHTML(depositosMes, ahorroMes, metaQuincenas) {
   const lista = [...depositosMes]
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.id).localeCompare(String(a.id)))
     .map(c => `
@@ -5353,7 +5488,12 @@ function ahorroHTML(depositosMes, ahorroMes) {
       </div>
       <div class="ahorro-nota">Sale de la caja, pero no cuenta como gasto.</div>
       <button class="gastos-add-btn" style="width:100%; margin:0 0 6px;" onclick="agregarDeposito()">+ Depositar a ahorro</button>
-      ${lista || '<div style="text-align:center; padding:10px 0 4px; color:#999; font-size:13px;">Sin depósitos este mes</div>'}
+      ${metaAhorroHTML(metaQuincenas || [])}
+      ${cuentasAhorroHTML()}
+      <div class="ahorro-bloque">
+        <div class="ahorro-bloque-titulo"><span>Depósitos del mes</span></div>
+        ${lista || '<div style="text-align:center; padding:6px 0 4px; color:#999; font-size:13px;">Sin depósitos este mes</div>'}
+      </div>
     </div>`;
 }
 
@@ -5364,7 +5504,7 @@ function agregarDeposito() {
     ? fechaLocalISO(hoy)
     : fechaLocalISO(new Date(yearActual, mesActual, 1));
   const usados = caja.filter(esDeposito).map(c => c.donde).filter(Boolean);
-  const sugerencias = [...new Set([...usados, ...BANCOS_SUGERIDOS])];
+  const sugerencias = [...new Set([...cuentasAhorro().map(c => c.nombre), ...usados, ...BANCOS_SUGERIDOS])];
 
   _modalRender(`
     <div class="modal-title">Depósito a ahorro</div>
@@ -5376,7 +5516,7 @@ function agregarDeposito() {
     <div class="modal-field-label">Monto</div>
     <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="ahorroMonto" placeholder="0.00">
     <div class="modal-field-label">Dónde se guardó (opcional)</div>
-    <input type="text" class="modal-field-input" id="ahorroDonde" list="ahorroBancosLista" placeholder="Ej. Agrícola, ahorro" autocomplete="off">
+    <input type="text" class="modal-field-input" id="ahorroDonde" list="ahorroBancosLista" placeholder="${cuentasAhorro().length ? 'Ej. ' + escHTML(cuentasAhorro()[0].nombre) : 'Ej. Multimoney'}" autocomplete="off">
     <datalist id="ahorroBancosLista">${sugerencias.map(b => `<option value="${escHTML(b)}"></option>`).join('')}</datalist>
     <div class="modal-field-label">Fecha</div>
     <input type="date" class="modal-field-input" id="ahorroFecha" value="${fechaInicial}">
