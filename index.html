@@ -10334,12 +10334,45 @@ function actualizarCuentaNube() {
 }
 
 // Revisa si la cuenta está en el equipo. Sin internet usa el último permiso guardado en este teléfono.
+// La cuenta se revisa con Firebase a lo más una vez al día antes de abrir: si ya se revisó en las últimas 24 horas
+// en este teléfono, la app abre de una vez y la revisión se hace por detrás.
+const REVISION_CUENTA_MS = 24 * 60 * 60 * 1000;
+function sesionGuardada(user, aunqueVieja) {
+  try {
+    const s = JSON.parse(localStorage.getItem('andrade_sesion') || 'null');
+    if (!s || s.uid !== user.uid || !s.rol) return null;
+    if (!aunqueVieja && !(s.revisado && Date.now() - s.revisado < REVISION_CUENTA_MS)) return null;
+    return s;
+  } catch (e) { return null; }
+}
+function guardarMigracionSesion(user, hecha) {
+  const s = sesionGuardada(user, true);
+  if (!s || !hecha) return; // solo se recuerda cuando ya está hecha (no se deshace)
+  s.migracion = true;
+  localStorage.setItem('andrade_sesion', JSON.stringify(s));
+}
+// Revisión por detrás: si quitaron el acceso o cambió el rol, la app se recarga y vuelve a revisar con espera
+async function revisarCuentaEnFondo(user, guardada) {
+  try {
+    const doc = await refEquipo(user.email).get({ source: 'server' });
+    if (!doc.exists) { localStorage.removeItem('andrade_sesion'); location.reload(); return; }
+    const r = doc.data().rol;
+    const rol = (r === 'jefe' || r === 'tablet') ? r : 'equipo';
+    localStorage.setItem('andrade_sesion', JSON.stringify({ uid: user.uid, rol, revisado: Date.now(), migracion: guardada.migracion }));
+    if (rol !== guardada.rol) location.reload();
+  } catch (e) {
+    if (e && e.code === 'permission-denied') { localStorage.removeItem('andrade_sesion'); location.reload(); }
+    // sin internet: se queda con lo guardado y se revisa la próxima vez
+  }
+}
+
 async function rolDeUsuario(user) {
   try {
     const doc = await refEquipo(user.email).get();
     const rolGuardado = doc.exists ? doc.data().rol : null;
     const rol = doc.exists ? (rolGuardado === 'jefe' || rolGuardado === 'tablet' ? rolGuardado : 'equipo') : null;
-    localStorage.setItem('andrade_sesion', JSON.stringify({ uid: user.uid, rol }));
+    const previa = sesionGuardada(user, true);
+    localStorage.setItem('andrade_sesion', JSON.stringify({ uid: user.uid, rol, revisado: Date.now(), migracion: previa ? previa.migracion : undefined }));
     return rol;
   } catch (e) {
     if (e && e.code === 'permission-denied') return null;
@@ -10410,12 +10443,24 @@ function iniciarConSesion() {
       return;
     }
     usuarioActual = user;
-    mostrarPantallaLogin('cargando', 'Revisando tu cuenta...');
-    const rol = await rolDeUsuario(user);
-    if (!rol) { mostrarPantallaLogin('sinAcceso', user.email); return; }
+    const guardada = sesionGuardada(user);
+    const rapido = !!(guardada && guardada.migracion);
+    let rol;
+    if (rapido) {
+      rol = guardada.rol; // revisada hace menos de un día: se abre sin esperar
+    } else {
+      mostrarPantallaLogin('cargando', 'Revisando tu cuenta...');
+      rol = await rolDeUsuario(user);
+      if (!rol) { mostrarPantallaLogin('sinAcceso', user.email); return; }
+    }
     rolActual = rol;
     document.body.classList.toggle('modo-tablet', esTablet());
-    migracionHecha = await estadoMigracionInicial();
+    if (rapido) {
+      migracionHecha = true;
+    } else {
+      migracionHecha = await estadoMigracionInicial();
+      guardarMigracionSesion(user, migracionHecha);
+    }
     if (migracionHecha) {
       mostrarPantallaLogin('cargando', 'Trayendo los datos de la nube...');
       await activarNube();
@@ -10427,6 +10472,7 @@ function iniciarConSesion() {
     escucharMigracion();
     escucharEquipo();
     actualizarCuentaNube();
+    if (rapido) revisarCuentaEnFondo(user, guardada);
   });
 }
 
