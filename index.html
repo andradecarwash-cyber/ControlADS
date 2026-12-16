@@ -2294,6 +2294,25 @@ button.nomina-pagado { cursor: pointer; }
 .cc-sub { font-size: 12px; color: #888; margin-top: 1px; }
 .cc-marca { font-size: 11px; font-weight: 600; color: #888; background: #f1f1f3; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
 .cc-marca.rojo { color: #fff; background: #B3253D; }
+/* Días llenos en Agendar (Más) */
+.agl-dias { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; -webkit-overflow-scrolling: touch; }
+.agl-d { flex: none; min-width: 60px; border: 1px solid #eee; background: #fff; border-radius: 12px; padding: 8px 6px 7px; text-align: center; font-family: inherit; cursor: pointer; }
+.agl-d b { display: block; font-size: 13px; color: #222; }
+.agl-d span { display: block; font-size: 11px; color: #888; }
+.agl-d i { display: block; font-style: normal; font-size: 10px; font-weight: 700; color: #B3253D; min-height: 13px; margin-top: 2px; }
+.agl-d.sel { border-color: #B3253D; box-shadow: 0 0 0 1px #B3253D inset; }
+.agl-d.lleno { background: #B3253D; border-color: #B3253D; }
+.agl-d.lleno b, .agl-d.lleno span, .agl-d.lleno i { color: #fff; }
+.agl-detalle { background: #fff; border: 1px solid #eee; border-radius: 14px; padding: 14px; margin-top: 8px; }
+.agl-titulo { font-size: 14px; font-weight: 700; color: #222; margin-bottom: 10px; }
+.agl-todo { width: 100%; border: 1px solid #B3253D; background: #fff; color: #B3253D; border-radius: 10px; padding: 11px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.agl-todo.on { background: #B3253D; color: #fff; }
+.agl-sub { font-size: 12px; color: #888; margin: 12px 0 6px; }
+.agl-horas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.agl-h { border: 1px solid #eee; background: #f6f6f8; border-radius: 10px; padding: 9px 4px 7px; font: inherit; font-size: 13px; color: #222; cursor: pointer; line-height: 1.2; }
+.agl-h small { display: block; font-size: 10px; font-weight: 700; color: transparent; min-height: 12px; }
+.agl-h.lleno { background: #fdeef0; border-color: #B3253D; color: #B3253D; font-weight: 700; }
+.agl-h.lleno small { color: #B3253D; }
 .cli-resultados { margin-top: 6px; }
 .cli-resultado {
   display: block;
@@ -2755,6 +2774,14 @@ body.modo-tablet .cli-fila { cursor: default; }
       <div id="ccLista"></div>
       <button class="btn btn-secondary" onclick="editarInfoClientes()">Horario, WhatsApp e información</button>
       <div class="hint">Los precios son los de Ventas › Editar catálogo. Aquí cambias lo que ve el cliente: qué incluye cada servicio, el tiempo y si se muestra.</div>
+    </details>
+
+    <details class="mas-seccion mas-libre" data-seccion="agenda-llenos" id="grupoAgendaLlenos" style="display:none;">
+      <summary class="mas-titulo">Días llenos en Agendar <span class="mas-dato" id="aglDato"></span></summary>
+      <div class="agl-dias" id="aglDias"></div>
+      <div id="aglDetalle"></div>
+      <div class="cc-estado" id="aglEstado"></div>
+      <div class="hint">Lo que marques sale como "Lleno" en el link y el cliente no lo puede elegir.</div>
     </details>
 
     <details class="mas-seccion mas-libre" data-seccion="nomina">
@@ -6637,6 +6664,152 @@ function renderCatalogoClientes() {
   }).join('');
 }
 
+// ---------- DÍAS LLENOS EN AGENDAR ----------
+// Juan o el equipo marcan un día lleno o horas ocupadas. Se guarda en andrade_publico/agenda,
+// que el link para clientes lee. Solo tiene fechas y horas, nada de clientes ni servicios.
+// dias: { 'AAAA-MM-DD': 'todo' | [minutos desde medianoche, ...] }
+const DIAS_SEMANA_AGL = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MESES_AGL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+let aglLlenos = {};
+let aglDiaSel = '';
+let aglListener = null;
+let aglEstado = '';
+
+function sinTildesAgl(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+function aMinutosAgl(h, m, ampm) {
+  h = Number(h) % 12; m = Number(m || 0);
+  if (/p/i.test(ampm)) h += 12;
+  return h * 60 + m;
+}
+// Igual que en catalogo.html: "Lunes a Sábado: 8:00 AM – 5:00 PM. Domingo: cerrado."
+function leerHorarioAgl(horario) {
+  const dias7 = [null, null, null, null, null, null, null];
+  const nombres = DIAS_SEMANA_AGL.map(sinTildesAgl);
+  let hubo = false;
+  sinTildesAgl(horario).split(/[.;\n]+/).forEach(parte => {
+    const m = parte.match(/^\s*([a-z]+)(?:\s*(?:a|-|–)\s*([a-z]+))?\s*:?\s*(.*)$/);
+    if (!m) return;
+    const i1 = nombres.indexOf(m[1]); if (i1 < 0) return;
+    let i2 = m[2] ? nombres.indexOf(m[2]) : i1; if (i2 < 0) i2 = i1;
+    const hs = m[3].match(/(\d{1,2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)\s*(?:a|-|–|—|hasta)\s*(\d{1,2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)/);
+    let valor = null;
+    if (hs) valor = { abre: aMinutosAgl(hs[1], hs[2], hs[3]), cierra: aMinutosAgl(hs[4], hs[5], hs[6]) };
+    else if (!/cerrad/.test(m[3])) return;
+    for (let k = i1, n = 0; n < 7; k = (k + 1) % 7, n++) { dias7[k] = valor; hubo = true; if (k === i2) break; }
+  });
+  return hubo ? dias7 : null;
+}
+function horaTextoAgl(min) {
+  const h = Math.floor(min / 60), m = min % 60;
+  return (h % 12 === 0 ? 12 : h % 12) + ':' + String(m).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM');
+}
+// Próximos días abiertos según el horario del link, con sus horas de inicio posibles
+function diasAgendaAgl(cuantos, ahora) {
+  const hor = leerHorarioAgl(infoClientes().horario) || [null, { abre: 480, cierra: 1020 }, { abre: 480, cierra: 1020 }, { abre: 480, cierra: 1020 }, { abre: 480, cierra: 1020 }, { abre: 480, cierra: 1020 }, { abre: 480, cierra: 1020 }];
+  const lista = [];
+  const d = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate(), 12);
+  for (let i = 0; lista.length < cuantos && i < 40; i++, d.setDate(d.getDate() + 1)) {
+    const h = hor[d.getDay()];
+    if (!h) continue;
+    const horas = [];
+    for (let m = h.abre; m <= h.cierra - 60; m += 60) horas.push(m);
+    lista.push({
+      iso: diaLocalISO(d), horas,
+      corto: i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : DIAS_SEMANA_AGL[d.getDay()].slice(0, 3).replace(/^./, c => c.toUpperCase()),
+      num: d.getDate() + ' ' + MESES_AGL[d.getMonth()].slice(0, 3),
+      largo: DIAS_SEMANA_AGL[d.getDay()].replace(/^./, c => c.toUpperCase()) + ' ' + d.getDate() + ' de ' + MESES_AGL[d.getMonth()]
+    });
+  }
+  return lista;
+}
+function marcaDiaAgl(dia) {
+  const v = aglLlenos[dia.iso];
+  if (v === 'todo') return { lleno: true, texto: 'Lleno' };
+  const n = Array.isArray(v) ? v.filter(m => dia.horas.includes(m)).length : 0;
+  if (n && n >= dia.horas.length) return { lleno: true, texto: 'Lleno' };
+  return { lleno: false, texto: n ? (n === 1 ? '1 hora' : n + ' horas') : '' };
+}
+
+function escucharAgendaLlenos() {
+  if (aglListener || !firebaseDisponible || !db || !rolActual || esTablet()) return;
+  aglListener = db.collection('andrade_publico').doc('agenda').onSnapshot(doc => {
+    aglLlenos = (doc.exists && doc.data().dias) || {};
+    renderAgendaLlenos();
+  }, err => console.error('Error leyendo días llenos:', err));
+}
+
+function renderAgendaLlenos() {
+  const cont = document.getElementById('aglDias');
+  if (!cont) return;
+  escucharAgendaLlenos();
+  const dias = diasAgendaAgl(14, new Date());
+  if (!dias.some(d => d.iso === aglDiaSel)) aglDiaSel = dias.length ? dias[0].iso : '';
+  const conMarca = dias.filter(d => marcaDiaAgl(d).texto).length;
+  const dato = document.getElementById('aglDato');
+  if (dato) dato.textContent = conMarca ? (conMarca === 1 ? '1 día marcado' : conMarca + ' días marcados') : '';
+  cont.innerHTML = dias.map(d => {
+    const mk = marcaDiaAgl(d);
+    return `<button type="button" class="agl-d${d.iso === aglDiaSel ? ' sel' : ''}${mk.lleno ? ' lleno' : ''}" onclick="elegirDiaAgl('${d.iso}')">
+      <b>${d.corto}</b><span>${d.num}</span><i>${mk.texto}</i></button>`;
+  }).join('');
+  const dia = dias.find(d => d.iso === aglDiaSel);
+  const det = document.getElementById('aglDetalle');
+  if (!dia) { det.innerHTML = ''; return; }
+  const v = aglLlenos[dia.iso];
+  const todo = v === 'todo';
+  const horas = Array.isArray(v) ? v : [];
+  det.innerHTML = `<div class="agl-detalle"><div class="agl-titulo">${dia.largo}</div>
+    <button type="button" class="agl-todo${todo ? ' on' : ''}" onclick="diaLlenoAgl('${dia.iso}')">${todo ? 'Día lleno · toca para abrirlo' : 'Marcar todo el día lleno'}</button>
+    ${todo ? '' : `<div class="agl-sub">O toca las horas que ya están ocupadas</div>
+    <div class="agl-horas">${dia.horas.map(m => {
+      const on = horas.includes(m);
+      return `<button type="button" class="agl-h${on ? ' lleno' : ''}" onclick="horaLlenaAgl('${dia.iso}', ${m})">${horaTextoAgl(m)}<small>Lleno</small></button>`;
+    }).join('')}</div>`}</div>`;
+  const est = document.getElementById('aglEstado');
+  if (est) { est.textContent = aglEstado; est.classList.toggle('mal', /No se pudo/.test(aglEstado)); }
+}
+function elegirDiaAgl(iso) { aglDiaSel = iso; renderAgendaLlenos(); }
+
+// Guarda todo el mapa, sin los días que ya pasaron
+function guardarAgendaLlenos(nuevo) {
+  const hoy = diaLocalISO(new Date());
+  const limpio = {};
+  Object.keys(nuevo).forEach(k => {
+    const v = nuevo[k];
+    if (k < hoy) return;
+    if (v === 'todo') limpio[k] = 'todo';
+    else if (Array.isArray(v) && v.length) limpio[k] = v.slice().sort((a, b) => a - b);
+  });
+  const antes = aglLlenos;
+  aglLlenos = limpio;
+  aglEstado = 'Guardando...';
+  renderAgendaLlenos();
+  if (!firebaseDisponible || !db) { aglLlenos = antes; aglEstado = 'No se pudo guardar. Revisa tu conexión.'; renderAgendaLlenos(); return Promise.resolve(false); }
+  return db.collection('andrade_publico').doc('agenda')
+    .set({ dias: limpio, actualizado: firebase.firestore.FieldValue.serverTimestamp() })
+    .then(() => { aglEstado = 'El link ya lo muestra'; renderAgendaLlenos(); return true; })
+    .catch(err => {
+      console.error('Error guardando días llenos:', err);
+      aglLlenos = antes;
+      aglEstado = 'No se pudo guardar. Revisa tu conexión.';
+      renderAgendaLlenos();
+      return false;
+    });
+}
+function diaLlenoAgl(iso) {
+  const nuevo = Object.assign({}, aglLlenos);
+  if (nuevo[iso] === 'todo') delete nuevo[iso]; else nuevo[iso] = 'todo';
+  return guardarAgendaLlenos(nuevo);
+}
+function horaLlenaAgl(iso, m) {
+  const nuevo = Object.assign({}, aglLlenos);
+  const horas = Array.isArray(nuevo[iso]) ? nuevo[iso].slice() : [];
+  const i = horas.indexOf(m);
+  if (i >= 0) horas.splice(i, 1); else horas.push(m);
+  nuevo[iso] = horas;
+  return guardarAgendaLlenos(nuevo);
+}
+
 function guardarParaClientes() {
   localStorage.setItem('andrade_para_clientes', JSON.stringify(paraClientes));
   renderCatalogoClientes();
@@ -9799,6 +9972,9 @@ function actualizarCuentaNube() {
   const grupoCC = document.getElementById('grupoCatalogoClientes');
   if (grupoCC) grupoCC.style.display = rolActual === 'jefe' ? '' : 'none';
   renderCatalogoClientes();
+  const grupoAgl = document.getElementById('grupoAgendaLlenos');
+  if (grupoAgl) grupoAgl.style.display = (rolActual && !esTablet()) ? '' : 'none';
+  renderAgendaLlenos();
 }
 
 // Revisa si la cuenta está en el equipo. Sin internet usa el último permiso guardado en este teléfono.

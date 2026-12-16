@@ -4,7 +4,7 @@
 // La tablet (rol "tablet") solo registra ventas y agrega productos o equipo nuevos al inventario:
 // no ve caja, días, clientes ni nómina, y no puede borrar ni cambiar nada que ya exista,
 // salvo anular una venta suya en los primeros 10 minutos.
-// El catálogo para clientes (andrade_publico/catalogo) es lo único que se puede leer sin cuenta,
+// El catálogo para clientes (andrade_publico/catalogo) y sus días llenos (andrade_publico/agenda) son lo único que se puede leer sin cuenta,
 // y su contador de visitas (andrade_publico/visitas) solo se puede sumar de uno en uno.
 rules_version = '2';
 service cloud.firestore {
@@ -81,6 +81,15 @@ service cloud.firestore {
     match /andrade_publico/catalogo {
       allow read: if true;
       allow write: if jefe();
+    }
+    // Días y horas llenas de Agendar: el link las lee para no dejarlas elegir.
+    // Solo tiene fechas y horas (nada de clientes). Las cambian Juan y el equipo, no la tablet.
+    match /andrade_publico/agenda {
+      allow read: if true;
+      allow create, update: if personal()
+        && request.resource.data.keys().hasOnly(['dias', 'actualizado'])
+        && request.resource.data.dias is map
+        && request.resource.data.dias.size() <= 120;
     }
     // Contador de visitas del catálogo: cualquiera puede sumar 1 a hoy y al total, nada más.
     // No guarda nada de quién lo ve. Solo el jefe ve los números.
