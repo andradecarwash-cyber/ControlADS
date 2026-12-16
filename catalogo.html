@@ -196,7 +196,8 @@
       '<div class="name">' + esc(g.nombre) + '</div>' + (g.tiempo ? '<div class="time">' + esc(g.tiempo) + '</div>' : '') + '</div>' +
       (precios.length ? '<div class="price">' + (variosPrecios ? 'desde ' : '') + dinero(minimo) + '</div>' : '') + '</div>';
     if (g.gana) html += '<p class="gana">' + esc(g.gana) + '</p>';
-    if (g.resumen) html += '<p class="resumen">' + esc(g.resumen) + '</p>';
+    // Si hay línea de lo que gana el cliente, no se repite la descripción gris
+    if (g.resumen && !g.gana) html += '<p class="resumen">' + esc(g.resumen) + '</p>';
     if (variosPrecios) {
       html += '<div class="tiers">' + precios.map(function (p) {
         return '<div class="tier"><span>' + esc(String(p.etiqueta || '').replace(/\//g, ' / ')) + '</span><b>' + dinero(p.precio) + '</b></div>';
