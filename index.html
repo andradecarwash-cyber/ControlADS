@@ -6732,6 +6732,7 @@ function marcaDiaAgl(dia) {
 
 function escucharAgendaLlenos() {
   if (aglListener || !firebaseDisponible || !db || !rolActual || esTablet()) return;
+  aglListener = true; // evita escuchar dos veces si la respuesta llega enseguida
   aglListener = db.collection('andrade_publico').doc('agenda').onSnapshot(doc => {
     aglLlenos = (doc.exists && doc.data().dias) || {};
     renderAgendaLlenos();
