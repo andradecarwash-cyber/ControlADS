@@ -147,7 +147,7 @@
     <div class="chips dias" id="agDia"></div>
     <div class="paso" id="pasoHora"><i>4</i>¿A qué hora?</div>
     <div class="chips horas" id="agHora"></div>
-    <div class="paso"><i>5</i>Tu nombre <span style="font-weight:500;color:var(--muted)">(opcional)</span></div>
+    <div class="paso" id="pasoNombre"><i>5</i>Tu nombre <span style="font-weight:500;color:var(--muted)">(opcional)</span></div>
     <input id="agNombre" type="text" autocomplete="given-name" maxlength="40" placeholder="Ej. Ana">
     <button class="ag-enviar" id="agEnviar" type="button" disabled>Enviar por WhatsApp</button>
     <p class="ag-nota" id="agNota">Elegí el servicio y el día. Te confirmamos la cita por WhatsApp.</p>
@@ -266,14 +266,18 @@
     }
     return lista;
   }
-  function horaLlena(dia, m) {
+  // Una hora de inicio no sirve si el servicio, por lo que dura, choca con alguna hora ocupada
+  function horaLlena(dia, m, g) {
     var v = llenos[dia.iso];
-    return v === 'todo' || (Array.isArray(v) && v.indexOf(m) >= 0);
+    if (v === 'todo') return true;
+    if (!Array.isArray(v)) return false;
+    var fin = m + duracionMin(g);
+    return v.some(function (b) { return b < fin && b + 60 > m; });
   }
   // Lleno si Juan lo marcó entero o si todas las horas que sirven para este servicio están ocupadas
   function diaLleno(dia, g) {
     var hs = horasDelDia(dia, g);
-    return llenos[dia.iso] === 'todo' || (hs.length > 0 && hs.every(function (m) { return horaLlena(dia, m); }));
+    return llenos[dia.iso] === 'todo' || (hs.length > 0 && hs.every(function (m) { return horaLlena(dia, m, g); }));
   }
   function proximosDias(cuantos) {
     var lista = [], d = new Date();
@@ -371,6 +375,11 @@
     pintarServicios();
     $('pasoServicio').classList.toggle('listo', !!g && !ag.cambiando);
     $('agTamanoBox').hidden = precios.length < 2;
+    var n = 0;
+    ['pasoServicio', 'pasoTamano', 'pasoDia', 'pasoHora', 'pasoNombre'].forEach(function (id) {
+      if (id === 'pasoTamano' && $('agTamanoBox').hidden) return;
+      $(id).querySelector('i').textContent = ++n;
+    });
     chips($('agTamano'), precios.map(function (p, i) {
       return { valor: i, texto: String(p.etiqueta || '').replace(/\//g, ' / '), sub: dinero(p.precio) };
     }), ag.tamano, function (v) { ag.tamano = v; pintarAgenda(); });
@@ -385,10 +394,10 @@
     $('pasoDia').classList.toggle('listo', !!ag.dia);
     var dia = dias.filter(function (d) { return d.clave === ag.dia; })[0];
     var horas = dia ? horasDelDia(dia, g) : [];
-    if (ag.hora !== '' && (horas.indexOf(ag.hora) < 0 || horaLlena(dia, ag.hora))) ag.hora = '';
+    if (ag.hora !== '' && (horas.indexOf(ag.hora) < 0 || horaLlena(dia, ag.hora, g))) ag.hora = '';
     if (!dia) $('agHora').innerHTML = '<p class="ag-vacio">Elegí primero el día.</p>';
     else chips($('agHora'), horas.map(function (m) {
-      var lleno = horaLlena(dia, m);
+      var lleno = horaLlena(dia, m, g);
       return { valor: m, texto: textoHora(m), sub: lleno ? 'Lleno' : '', lleno: lleno };
     }), ag.hora,
       function (v) { ag.hora = v; pintarAgenda(); });
