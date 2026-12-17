@@ -1822,6 +1822,13 @@ body {
 .caja-item-monto { font-size: 15px; font-weight: 700; color: #B3253D; white-space: nowrap; }
 
 .caja-item-monto.entrada { color: #2e7d32; }
+.mov .mov-solo-todos, .mov .mov-solo-entradas, .mov .mov-solo-pagos { display: none; }
+.mov.filtro-todos .mov-solo-todos { display: grid; }
+.mov.filtro-entradas .mov-solo-entradas, .mov.filtro-pagos .mov-solo-pagos { display: block; }
+.mov.filtro-pagos .caja-totales.mov-solo-pagos, .mov.filtro-entradas .mov-solo-entradas .caja-totales { display: grid; }
+.mov.filtro-entradas .mov-pago, .mov.filtro-pagos .mov-entrada { display: none; }
+.mov-filtros { margin-bottom: 12px; }
+.nomina-quincenas { padding-top: 4px; }
 
 .caja-item-del {
   background: #f3f3f3;
@@ -2537,10 +2544,11 @@ body.modo-tablet .cli-fila { cursor: default; }
 <div id="tab-caja" class="tab-content">
   <div class="dashboard">
     <div id="panelCaja"></div>
-    <div id="panelPagos"></div>
 
     <details class="mas-seccion mas-libre plegable" data-seccion="nomina">
     <summary class="mas-titulo">Nómina <span class="mas-dato" id="masDatoNomina"></span></summary>
+    <div id="panelPagos" class="caja-card nomina-quincenas"></div>
+    <div class="field-label" style="margin:14px 0 6px;">Equipo</div>
     <div id="nominaOperarios"></div>
     
     <div class="payroll-total-card">
@@ -2554,6 +2562,8 @@ body.modo-tablet .cli-fila { cursor: default; }
       Toca una persona para cambiar su pago por día o quitarla del equipo
     </div>
     </details>
+
+    <div id="panelAhorro"></div>
 
     <details class="mas-seccion mas-libre plegable" data-seccion="anticipos">
     <summary class="mas-titulo">Anticipos <span class="mas-dato" id="masDatoAnticipos"></span></summary>
@@ -5646,6 +5656,8 @@ function renderCaja() {
   // Ventas vs. lo registrado en caja, por quincena del mes que se está viendo
   let faltanRegistrar = 0;
   const metaQuincenas = [];
+  // Lo que queda en caja al cerrar la quincena 1 pasa a la quincena 2 (dentro del mismo mes)
+  let arrastre = 0;
   const quincenasHTML = [1, 2].map(q => {
     const { inicio, fin } = rangoQuincena(q);
     let ventas = 0;
@@ -5675,9 +5687,14 @@ function renderCaja() {
     const filaAhorro = ahorroQ > 0
       ? `<div class="caja-quincena-fila"><span>Depósitos a ahorro</span><span>- $${ahorroQ.toFixed(2)}</span></div>`
       : '';
-    const restoQ = enCaja - pagosQ - ahorroQ;
+    const viene = q === 2 ? arrastre : 0;
+    const filaViene = Math.abs(viene) > 0.005
+      ? `<div class="caja-quincena-fila"><span>Viene de la quincena 1</span><span>${viene < 0 ? '- ' : ''}$${Math.abs(viene).toFixed(2)}</span></div>`
+      : '';
+    const restoQ = viene + enCaja - pagosQ - ahorroQ;
+    arrastre = restoQ;
     metaQuincenas.push({ q, inicio, fin, base: enCaja - pagosQ, depositado: ahorroQ });
-    const quedaEnCaja = (pagosQ > 0 || ahorroQ > 0)
+    const quedaEnCaja = (pagosQ > 0 || ahorroQ > 0 || Math.abs(viene) > 0.005)
       ? `<div class="caja-quincena-resultado" style="color:#333;">Queda en caja ${restoQ < 0 ? '-' : ''}$${Math.abs(restoQ).toFixed(2)}</div>`
       : '';
     if (ventas < 0.005 && enCaja < 0.005 && pagosQ < 0.005 && ahorroQ < 0.005) {
@@ -5686,6 +5703,7 @@ function renderCaja() {
     return `
       <div class="caja-quincena">
         <div class="caja-quincena-titulo">Quincena ${q === 1 ? '1' : '2'} (${inicio}-${fin})</div>
+        ${filaViene}
         <div class="caja-quincena-fila"><span>Ventas</span><span>$${ventas.toFixed(2)}</span></div>
         <div class="caja-quincena-fila"><span>Registrado en caja</span><span>$${enCaja.toFixed(2)}</span></div>
         ${filaPagos}
@@ -5695,16 +5713,31 @@ function renderCaja() {
       </div>`;
   }).join('');
 
-  const ordenados = [...delMes].sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.id).localeCompare(String(a.id)));
-  const listaHTML = ordenados.map(c => `
-    <div class="caja-item">
+  // Movimientos: entradas a caja y pagos del mes en una sola lista por fecha
+  const pagosMes = pagosDelMes();
+  const pagoCat = c => sumaPagos(pagosMes.filter(p => p.categoria === c));
+  const movs = [
+    ...delMes.map(c => ({ t: 'entrada', fecha: c.fecha, id: String(c.id), html: `
+    <div class="caja-item mov-entrada">
       <div class="caja-item-info">
         <div class="caja-item-tipo">${c.tipo === 'efectivo' ? 'Efectivo' : 'Transferencia' + (c.banco ? ' · ' + c.banco : '')}</div>
-        <div class="caja-item-fecha">${formatoFechaCaja(c.fecha)}</div>
+        <div class="caja-item-fecha">Entrada · ${formatoFechaCaja(c.fecha)}</div>
       </div>
       <div class="caja-item-monto entrada">+$${(parseFloat(c.monto) || 0).toFixed(2)}</div>
       <button class="caja-item-del" aria-label="Opciones" onclick="eliminarCaja('${c.id}')">⋯</button>
-    </div>`).join('');
+    </div>` })),
+    ...pagosMes.map(p => ({ t: 'pago', fecha: p.fecha, id: String(p.id), html: `
+    <div class="caja-item mov-pago">
+      <div class="caja-item-info">
+        <div class="caja-item-tipo">${p.concepto}</div>
+        <div class="caja-item-fecha">${CATEGORIAS_PAGO[p.categoria] || 'Otros'} · ${formatoFechaCaja(p.fecha)}${ORIGENES_PAGO[p.desde] ? ' · ' + ORIGENES_PAGO[p.desde] : ''}</div>
+      </div>
+      <div class="caja-item-monto">-$${(parseFloat(p.monto) || 0).toFixed(2)}</div>
+      <button class="caja-item-del" aria-label="Opciones" onclick="opcionesPago('${p.id}')">⋯</button>
+    </div>` }))
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));
+  const listaHTML = movs.map(m => m.html).join('');
+  const hayEntradas = delMes.length > 0, hayPagos = pagosMes.length > 0;
 
   const totalEntro = efectivo + totalTransf;
   const totalSalio = sumaPagos(pagosDelMes().filter(saleDeCaja));
@@ -5733,17 +5766,46 @@ function renderCaja() {
       </div>
     </div>
     ${seccionPlegable('caja-quincenas', 'Caja por quincena', faltanRegistrar > 0.005 ? `Faltan $${faltanRegistrar.toFixed(2)}` : '', `<div class="caja-card">${quincenasHTML}</div>`)}
-    ${seccionPlegable('caja-entradas', 'Entradas', `$${totalEntro.toFixed(2)}`, `
-    <div class="caja-card">
-      <div class="caja-totales">
-        <div class="caja-total-item"><div class="caja-total-label">Efectivo</div><div class="caja-total-valor">$${efectivo.toFixed(2)}</div></div>
-        <div class="caja-total-item"><div class="caja-total-label">Transferencias</div><div class="caja-total-valor">$${totalTransf.toFixed(2)}</div></div>
-        <div class="caja-total-item principal entrada"><div class="caja-total-label">Total</div><div class="caja-total-valor">$${(efectivo + totalTransf).toFixed(2)}</div></div>
+    ${seccionPlegable('caja-movimientos', 'Movimientos', `Entró $${totalEntro.toFixed(2)} · pagos $${sumaPagos(pagosMes).toFixed(2)}`, `
+    <div class="caja-card mov filtro-${filtroMovimientos}">
+      <div class="caja-tipo-toggle mov-filtros" style="grid-template-columns: repeat(3, 1fr);">
+        ${[['todos', 'Todos'], ['entradas', 'Entradas'], ['pagos', 'Pagos']].map(([k, t]) => `<button type="button" class="caja-tipo-btn${filtroMovimientos === k ? ' activo' : ''}" data-filtro="${k}" onclick="filtrarMovimientos('${k}')">${t}</button>`).join('')}
       </div>
-      ${bancosHTML}
-      ${listaHTML || '<div style="text-align:center; padding:16px 0 4px; color:#999; font-size:13px;">Nada registrado en caja este mes</div>'}
-    </div>`)}
-    ${seccionPlegable('caja-ahorro', 'Ahorrado', datoAhorrado(metaQuincenas), ahorroHTML(depositosMes, ahorroMes, metaQuincenas))}`;
+      <div class="caja-totales mov-solo-todos" style="grid-template-columns: repeat(2, 1fr);">
+        <div class="caja-total-item principal entrada"><div class="caja-total-label">Entró</div><div class="caja-total-valor">$${totalEntro.toFixed(2)}</div></div>
+        <div class="caja-total-item principal"><div class="caja-total-label">Pagos</div><div class="caja-total-valor">$${sumaPagos(pagosMes).toFixed(2)}</div></div>
+      </div>
+      <div class="mov-solo-entradas">
+        <div class="caja-totales">
+          <div class="caja-total-item"><div class="caja-total-label">Efectivo</div><div class="caja-total-valor">$${efectivo.toFixed(2)}</div></div>
+          <div class="caja-total-item"><div class="caja-total-label">Transferencias</div><div class="caja-total-valor">$${totalTransf.toFixed(2)}</div></div>
+          <div class="caja-total-item principal entrada"><div class="caja-total-label">Total</div><div class="caja-total-valor">$${totalEntro.toFixed(2)}</div></div>
+        </div>
+        ${bancosHTML}
+      </div>
+      <div class="caja-totales mov-solo-pagos" style="grid-template-columns: repeat(4, 1fr);">
+        <div class="caja-total-item"><div class="caja-total-label">Empleados</div><div class="caja-total-valor" style="font-size:14px;">$${pagoCat('empleados').toFixed(0)}</div></div>
+        <div class="caja-total-item"><div class="caja-total-label">Publicidad</div><div class="caja-total-valor" style="font-size:14px;">$${pagoCat('publicidad').toFixed(0)}</div></div>
+        <div class="caja-total-item"><div class="caja-total-label">Otros</div><div class="caja-total-valor" style="font-size:14px;">$${pagoCat('otros').toFixed(0)}</div></div>
+        <div class="caja-total-item principal"><div class="caja-total-label">Total</div><div class="caja-total-valor" style="font-size:14px;">$${sumaPagos(pagosMes).toFixed(0)}</div></div>
+      </div>
+      ${listaHTML || '<div style="text-align:center; padding:16px 0 4px; color:#999; font-size:13px;">Sin movimientos este mes</div>'}
+      ${hayEntradas ? '' : '<div class="mov-solo-entradas" style="text-align:center; padding:16px 0 4px; color:#999; font-size:13px;">Nada registrado en caja este mes</div>'}
+      ${hayPagos ? '' : '<div class="mov-solo-pagos" style="text-align:center; padding:16px 0 4px; color:#999; font-size:13px;">Sin pagos registrados este mes</div>'}
+    </div>`)}`;
+  const contAhorro = document.getElementById('panelAhorro');
+  if (contAhorro) contAhorro.innerHTML = seccionPlegable('caja-ahorro', 'Ahorrado', datoAhorrado(metaQuincenas), ahorroHTML(depositosMes, ahorroMes, metaQuincenas));
+}
+
+// Filtro de Movimientos (Todos / Entradas / Pagos): se queda mientras la app esté abierta
+var filtroMovimientos = 'todos';
+function filtrarMovimientos(f) {
+  filtroMovimientos = f;
+  document.querySelectorAll('.caja-card.mov').forEach(el => {
+    el.classList.remove('filtro-todos', 'filtro-entradas', 'filtro-pagos');
+    el.classList.add('filtro-' + f);
+    el.querySelectorAll('.mov-filtros [data-filtro]').forEach(b => b.classList.toggle('activo', b.dataset.filtro === f));
+  });
 }
 
 // ===== AHORRO: dinero que sale de la caja para guardarlo (no es gasto) =====
@@ -6209,8 +6271,6 @@ function renderPagos() {
     const listo = quincenaParaPagar(q);
     if (nomina > 0) filas.push([listo ? 'Nómina calculada' : 'Nómina hasta hoy', nomina]);
     if (pagadoEmpleados > 0) filas.push(['Pagado a empleados', pagadoEmpleados]);
-    if (otros > 0) filas.push(['Publicidad y otros', otros]);
-    filas.push(['Total pagos', sumaPagos(lista)]);
 
     let resultado = '';
     if (nomina > 0 || pagadoEmpleados > 0) {
@@ -6221,8 +6281,8 @@ function renderPagos() {
       else resultado = `<span style="color:#999;">Pagaste $${Math.abs(dif).toFixed(2)} de más en nómina</span>`;
     }
     const tituloQ = `Quincena ${q} · ${q === 1 ? 'pago del 15' : 'pago de fin de mes'}`;
-    if (nomina < 0.005 && sumaPagos(lista) < 0.005) {
-      return `<div class="caja-quincena caja-quincena-vacia"><span>${tituloQ}</span><span>Sin pagos</span></div>`;
+    if (nomina < 0.005 && pagadoEmpleados < 0.005) {
+      return `<div class="caja-quincena caja-quincena-vacia"><span>${tituloQ}</span><span>Sin nómina</span></div>`;
     }
     const barra = nomina > 0
       ? `<div class="nomina-barra"><div class="nomina-barra-fill${pagadoEmpleados >= nomina - 0.005 ? ' completa' : ''}" style="width:${Math.min(100, pagadoEmpleados / nomina * 100).toFixed(1)}%"></div></div>
@@ -6238,28 +6298,8 @@ function renderPagos() {
       </div>`;
   }).join('');
 
-  const ordenados = [...delMes].sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.id).localeCompare(String(a.id)));
-  const listaHTML = ordenados.map(p => `
-    <div class="caja-item">
-      <div class="caja-item-info">
-        <div class="caja-item-tipo">${p.concepto}</div>
-        <div class="caja-item-fecha">${CATEGORIAS_PAGO[p.categoria] || 'Otros'} · ${formatoFechaCaja(p.fecha)}${ORIGENES_PAGO[p.desde] ? ' · ' + ORIGENES_PAGO[p.desde] : ''}</div>
-      </div>
-      <div class="caja-item-monto">-$${(parseFloat(p.monto) || 0).toFixed(2)}</div>
-      <button class="caja-item-del" aria-label="Opciones" onclick="opcionesPago('${p.id}')">⋯</button>
-    </div>`).join('');
-
-  cont.innerHTML = seccionPlegable('caja-pagos', 'Pagos', `$${sumaPagos(delMes).toFixed(2)}`, `
-    <div class="caja-card">
-      <div class="caja-totales" style="grid-template-columns: repeat(4, 1fr);">
-        <div class="caja-total-item"><div class="caja-total-label">Empleados</div><div class="caja-total-valor" style="font-size:14px;">$${porCategoria('empleados').toFixed(0)}</div></div>
-        <div class="caja-total-item"><div class="caja-total-label">Publicidad</div><div class="caja-total-valor" style="font-size:14px;">$${porCategoria('publicidad').toFixed(0)}</div></div>
-        <div class="caja-total-item"><div class="caja-total-label">Otros</div><div class="caja-total-valor" style="font-size:14px;">$${porCategoria('otros').toFixed(0)}</div></div>
-        <div class="caja-total-item principal"><div class="caja-total-label">Total</div><div class="caja-total-valor" style="font-size:14px;">$${sumaPagos(delMes).toFixed(0)}</div></div>
-      </div>
-      ${quincenasHTML}
-      ${listaHTML || '<div style="text-align:center; padding:16px 0 4px; color:#999; font-size:13px;">Sin pagos registrados este mes</div>'}
-    </div>`);
+  // La lista de pagos y sus totales están en Movimientos (renderCaja)
+  cont.innerHTML = quincenasHTML;
 }
 
 // Formulario de pago: categoría, concepto, monto y fecha. La fecha decide de qué quincena se descuenta
