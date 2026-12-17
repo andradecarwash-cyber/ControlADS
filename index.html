@@ -1312,7 +1312,11 @@ body {
 .plegable .goals-container { padding: 0; }
 .plegable .chart-card { margin-bottom: 4px; }
 .plegable .projection-title { display: none; }
-details.plegable:has(> #panelProyeccion:empty) { display: none; }
+.plegable #panelProyeccion:not(:empty) { margin-bottom: 12px; }
+.tendencia-leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #777; margin-top: 8px; }
+.tendencia-leyenda span::before { content: ''; display: inline-block; width: 14px; height: 0; border-top: 2px solid #B3253D; vertical-align: middle; margin-right: 5px; }
+.tendencia-leyenda .ley-meta::before { border-top: 2px dashed #4CAF50; }
+.tendencia-leyenda .ley-proy::before { border-top: 2px dotted #999; }
 .caja-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .caja-acciones .gastos-add-btn { width: 100%; margin: 0; }
 #panelCaja > .caja-card:first-child { margin: 0 0 15px; }
@@ -2569,13 +2573,12 @@ body.modo-tablet .cli-fila { cursor: default; }
     </div>
     
     <details class="mas-seccion mas-libre plegable" data-seccion="res-proyeccion">
-      <summary class="mas-titulo">Proyección del mes <span class="mas-dato" id="resDatoProyeccion"></span></summary>
+      <summary class="mas-titulo">Cómo va el mes <span class="mas-dato" id="resDatoProyeccion"></span></summary>
       <div id="panelProyeccion"></div>
-    </details>
-
-    <details class="mas-seccion mas-libre plegable" data-seccion="res-quincenas">
-      <summary class="mas-titulo">Resumen por quincena</summary>
-      <div id="resumenQuincenas"></div>
+      <div class="chart-card">
+        <svg class="line-chart" id="chartTendencia" viewBox="0 0 300 180"></svg>
+        <div class="tendencia-leyenda" id="leyendaTendencia"></div>
+      </div>
     </details>
 
     <details class="mas-seccion mas-libre plegable solo-personal" data-seccion="res-resultados">
@@ -2592,20 +2595,6 @@ body.modo-tablet .cli-fila { cursor: default; }
       <summary class="mas-titulo">Ventas por mes</summary>
       <div class="chart-card">
         <div id="chartQuincenas"></div>
-      </div>
-    </details>
-
-    <details class="mas-seccion mas-libre plegable" data-seccion="res-tendencia">
-      <summary class="mas-titulo">Tendencia del mes</summary>
-      <div class="chart-card">
-        <svg class="line-chart" id="chartTendencia" viewBox="0 0 300 180">
-          <defs>
-            <linearGradient id="gradient" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" style="stop-color:#B3253D;stop-opacity:0.4" />
-              <stop offset="100%" style="stop-color:#B3253D;stop-opacity:0" />
-            </linearGradient>
-          </defs>
-        </svg>
       </div>
     </details>
 
@@ -3569,177 +3558,16 @@ function scrollAlDiaDeHoy() {
   }, 300);
 }
 
-function desglosarGastosQuincena(inicio, fin) {
-  const filas = [];
-  for (let dia = inicio; dia <= fin; dia++) {
-    const d = datos[dia];
-    if (!d || !d.abierto || !d.gastos) continue;
-    if (d.gastosDetalle && d.gastosDetalle.length > 0) {
-      d.gastosDetalle.forEach(item => {
-        if (item.monto) {
-          filas.push({ dia, concepto: item.concepto && item.concepto.trim() ? item.concepto : '(sin concepto)', monto: parseFloat(item.monto) || 0 });
-        }
-      });
-    } else {
-      filas.push({ dia, concepto: 'Gasto general', monto: d.gastos });
-    }
-  }
-  return filas;
-}
-
-// Llenado de una barra que va hacia un techo: verde mientras no se pasa, roja (llena) si se pasa
 function barraTecho(valor, techo) {
   if (techo <= 0) return { pct: valor > 0 ? 100 : 0, color: valor > 0 ? '#F44336' : '#8BC34A' };
   const pct = Math.min(valor / techo * 100, 100);
   return { pct, color: valor > techo ? '#F44336' : '#8BC34A' };
 }
 
-function togglePagosQuincena(q) {
-  const el = document.getElementById(`pagosQuincenaDetalle_${q}`);
-  if (!el) return;
-  el.style.display = el.style.display === 'none' ? 'block' : 'none';
-}
-
-function toggleGastosQuincena(q) {
-  const el = document.getElementById(`gastosQuincenaDetalle_${q}`);
-  if (!el) return;
-  el.style.display = el.style.display === 'none' ? 'block' : 'none';
-}
-
+// El "Resumen por quincena" pasó al Estado de resultados (botones Quinc. 1 y Quinc. 2).
+// Se deja este nombre porque varias partes de la app lo llaman cuando cambian los datos.
 function generarResumenQuincenas() {
-  const container = document.getElementById('resumenQuincenas');
-  container.innerHTML = '';
-  
-  for (let q = 1; q <= 2; q++) {
-    const { inicio, fin } = rangoQuincena(q);
-    
-    let ventas = 0, gastos = 0;
-    const pagoPorOperario = {};
-    operarios.forEach(op => { pagoPorOperario[op.id] = { dias: 0, pago: 0 }; });
-    
-    for (let dia = inicio; dia <= fin; dia++) {
-      const d = datos[dia];
-      if (d && d.abierto) {
-        ventas += d.ingreso;
-        gastos += d.gastos;
-        operarios.forEach(op => {
-          if (d[op.id]) {
-            pagoPorOperario[op.id].dias++;
-            pagoPorOperario[op.id].pago += pagoDelDia(dia, op.id);
-          }
-        });
-      }
-    }
-    
-    const nomina = Object.values(pagoPorOperario).reduce((s, p) => s + p.pago, 0);
-    // Pagos registrados: publicidad y otros restan de la ganancia; los de empleados ya están en la
-    // nómina calculada, así que solo se muestran (si no, se descontarían dos veces)
-    const pagosQ = pagosDeQuincena(q);
-    const pagosOtros = sumaPagos(pagosQ.filter(p => p.categoria !== 'empleados'));
-    const pagadoEmpleados = sumaPagos(pagosQ.filter(p => p.categoria === 'empleados'));
-    const ganancia = ventas - gastos - nomina - pagosOtros;
-    const pct = (ventas / META_QUINCENAL * 100).toFixed(0);
-    // Techo de nómina: TECHO_NOMINA_PCT% de las ventas de la quincena
-    const techoNomina = ventas * TECHO_NOMINA_PCT / 100;
-    const pctNominaQ = ventas > 0 ? (nomina / ventas * 100).toFixed(0) : null;
-    const espacioNomina = techoNomina - nomina;
-    
-    const filasOperarios = operarios
-      .filter(op => pagoPorOperario[op.id].dias > 0)
-      .map(op => `
-        <div class="payroll-row q-sub">
-          <span>${op.nombre}</span>
-          <span>${pagoPorOperario[op.id].dias}d · $${pagoPorOperario[op.id].pago.toFixed(0)}</span>
-        </div>
-      `).join('');
-    
-    const desglose = desglosarGastosQuincena(inicio, fin);
-    const desgloseHTML = desglose.length 
-      ? desglose.map(f => `
-          <div class="payroll-row q-sub">
-            <span>Día ${f.dia} · ${f.concepto}</span>
-            <span>$${f.monto.toFixed(2)}</span>
-          </div>
-        `).join('')
-      : `<div class="payroll-row q-sub" style="opacity:0.6;"><span>Sin gastos registrados</span><span></span></div>`;
-    
-    // Barra de nómina hacia el techo
-    const llenado = barraTecho(nomina, techoNomina);
-    // Margen: qué parte de cada dólar vendido queda como ganancia
-    const margen = ventas > 0 ? ganancia / ventas * 100 : null;
-    
-    const card = document.createElement('div');
-    card.className = 'payroll-card';
-    card.style.marginBottom = '15px';
-    card.innerHTML = `
-      <h3>Quincena ${q} <span style="opacity:0.7; font-weight:400; font-size:13px;">(${inicio}-${fin} ${MESES[mesActual].substring(0, 3)})</span></h3>
-
-      <div class="q-block">
-        <div class="q-block-title">Lo que entra</div>
-        <div class="payroll-row">
-          <span>Ventas</span>
-          <span>$${ventas.toFixed(0)} <span class="q-note">(${pct}% meta)</span></span>
-        </div>
-      </div>
-
-      <div class="q-block">
-        <div class="q-block-title">Lo que sale</div>
-        ${gastos > 0.005 ? `
-        <div class="payroll-row" style="cursor:pointer;" onclick="toggleGastosQuincena(${q})">
-          <span>Gastos del día <span style="font-size:10px; opacity:0.7;">▼ ver detalle</span></span>
-          <span>$${gastos.toFixed(0)}</span>
-        </div>
-        <div id="gastosQuincenaDetalle_${q}" style="display:none;">
-          ${desgloseHTML}
-        </div>` : ''}
-        <div class="payroll-row">
-          <span>Nómina Total</span>
-          <span>$${nomina.toFixed(0)}${pctNominaQ !== null ? ` <span class="q-note">(${pctNominaQ}% de ventas)</span>` : ''}</span>
-        </div>
-        ${filasOperarios}
-        ${ventas > 0 || nomina > 0 ? `
-        <div class="q-bar-wrap">
-          <div class="q-bar"><div class="q-bar-fill" style="width:${llenado.pct}%; background:${llenado.color};"></div></div>
-          <div class="q-bar-caption">$${nomina.toFixed(0)} de $${techoNomina.toFixed(0)} de techo</div>
-        </div>
-        <div class="payroll-row q-sub">
-          <span>Techo de nómina (${TECHO_NOMINA_PCT}%)</span>
-          <span>$${techoNomina.toFixed(0)}</span>
-        </div>
-        <div class="payroll-row q-sub" style="opacity:1;">
-          <span>${espacioNomina >= 0 ? 'Espacio disponible' : 'Excedido por'}</span>
-          <span style="font-weight:600; color: ${espacioNomina >= 0 ? '#8BC34A' : '#F44336'}">$${Math.abs(espacioNomina).toFixed(0)}</span>
-        </div>` : ''}
-        ${pagadoEmpleados > 0 ? `
-        <div class="payroll-row q-sub">
-          <span>Pagado a empleados</span>
-          <span>$${pagadoEmpleados.toFixed(0)}</span>
-        </div>` : ''}
-        ${pagosOtros > 0 ? `
-        <div class="payroll-row" style="cursor:pointer;" onclick="togglePagosQuincena(${q})">
-          <span>Publicidad y otros pagos <span style="font-size:10px; opacity:0.7;">▼ ver detalle</span></span>
-          <span>$${pagosOtros.toFixed(0)}</span>
-        </div>
-        <div id="pagosQuincenaDetalle_${q}" style="display:none;">
-          ${pagosQ.filter(p => p.categoria !== 'empleados').sort((x, y) => x.fecha.localeCompare(y.fecha)).map(p => `
-          <div class="payroll-row q-sub">
-            <span>Día ${new Date(p.fecha + 'T00:00:00').getDate()} · ${escHTML(p.concepto)}</span>
-            <span>$${(parseFloat(p.monto) || 0).toFixed(2)}</span>
-          </div>`).join('')}
-        </div>` : ''}
-      </div>
-
-      <div class="q-block q-result">
-        <div class="q-block-title">Lo que queda</div>
-        <div class="payroll-row">
-          <span>Ganancia Neta</span>
-          <span style="color: ${ganancia >= 0 ? '#8BC34A' : '#F44336'}">$${ganancia.toFixed(0)}</span>
-        </div>
-        ${margen !== null ? `<div class="q-margin">Margen ${margen.toFixed(0)}%: de cada $1 vendido quedan $${(margen / 100).toFixed(2)}</div>` : ''}
-      </div>
-    `;
-    container.appendChild(card);
-  }
+  try { renderEstadoResultados(); } catch (err) { console.error('Estado de resultados:', err); }
 }
 
 function toggleQuincena(numQuincena) {
@@ -4250,42 +4078,47 @@ function generarPanelQuincenaActual() {
   `;
 }
 
-function generarPanelProyeccion() {
-  const container = document.getElementById('panelProyeccion');
-  if (!container) return;
-  
+// Proyección del mes en curso: lo vendido hasta hoy más el promedio diario por los días hábiles que quedan
+function proyeccionDelMes() {
   const hoy = new Date();
+  if (hoy.getMonth() !== mesActual || hoy.getFullYear() !== yearActual) return null;
   const diaActual = hoy.getDate();
-  const mesHoy = hoy.getMonth();
-  const yearHoy = hoy.getFullYear();
-  
-  // Solo mostrar si estamos en el mes actual
-  if (mesHoy !== mesActual || yearHoy !== yearActual) {
-    container.innerHTML = '';
-    return;
-  }
-  
-  let ingresoTotal = 0;
-  let diasTrabajados = 0;
-  
+  let ingresoTotal = 0, diasTrabajados = 0;
   Object.keys(datos).forEach(dia => {
     if (parseInt(dia) <= diaActual && datos[dia].abierto) {
       ingresoTotal += datos[dia].ingreso;
       diasTrabajados++;
     }
   });
-  
   const promedioDiario = diasTrabajados > 0 ? (ingresoTotal / diasTrabajados) : 0;
   const diasEnMes = new Date(yearActual, mesActual + 1, 0).getDate();
-  const diasRestantesMes = Math.max(0, diasEnMes - diaActual);
-  // Días hábiles que quedan en el mes: igual que en la quincena, todos menos domingos
+  // Días hábiles que quedan en el mes: todos menos domingos
   let diasHabilesRestantes = 0;
   for (let d = diaActual + 1; d <= diasEnMes; d++) {
     if (new Date(yearActual, mesActual, d).getDay() !== 0) diasHabilesRestantes++;
   }
-  
-  const proyeccionMes = ingresoTotal + (promedioDiario * diasHabilesRestantes);
+  return { diaActual, diasEnMes, ingresoTotal, promedioDiario, diasHabilesRestantes,
+    proyeccionMes: ingresoTotal + (promedioDiario * diasHabilesRestantes) };
+}
+
+function ventasDelMesEnPantalla() {
+  return Object.keys(datos).reduce((s, dia) => s + (datos[dia] && datos[dia].abierto ? (datos[dia].ingreso || 0) : 0), 0);
+}
+
+function generarPanelProyeccion() {
+  const container = document.getElementById('panelProyeccion');
+  if (!container) return;
   const datoProy = document.getElementById('resDatoProyeccion');
+  const p = proyeccionDelMes();
+
+  // Mes que ya pasó (o futuro): solo la gráfica, con lo vendido contra la meta
+  if (!p) {
+    container.innerHTML = '';
+    if (datoProy) datoProy.textContent = `$${ventasDelMesEnPantalla().toFixed(0)} de $${META_MENSUAL}`;
+    return;
+  }
+
+  const { ingresoTotal, promedioDiario, diasHabilesRestantes, proyeccionMes } = p;
   if (datoProy) datoProy.textContent = `$${proyeccionMes.toFixed(0)} de $${META_MENSUAL}`;
   const diferenciaMeta = proyeccionMes - META_MENSUAL;
   const faltaMes = META_MENSUAL - ingresoTotal;
@@ -4304,6 +4137,10 @@ function generarPanelProyeccion() {
     <div class="projection-panel">
       <div class="projection-title">PROYECCIÓN DEL MES</div>
       <div class="projection-grid">
+        <div class="projection-row">
+          <span class="projection-label">Vendido hasta hoy:</span>
+          <span class="projection-value">$${ingresoTotal.toFixed(0)}</span>
+        </div>
         <div class="projection-row">
           <span class="projection-label">Al ritmo actual llegarás a:</span>
           <span class="projection-value ${diferenciaMeta >= 0 ? 'positive' : 'negative'}">
@@ -4963,42 +4800,62 @@ function generarGraficaTendencia() {
   `;
   
   const diasEnMes = new Date(yearActual, mesActual + 1, 0).getDate();
+  const p = proyeccionDelMes();
+  // En el mes en curso la línea llega hasta hoy; después sigue punteada hasta la proyección
+  const ultimoDia = p ? p.diaActual : diasEnMes;
   const ingresos = [];
   let acumulado = 0;
   
-  for (let dia = 1; dia <= diasEnMes; dia++) {
+  for (let dia = 1; dia <= ultimoDia; dia++) {
     if (datos[dia] && datos[dia].abierto) {
       acumulado += datos[dia].ingreso;
     }
     ingresos.push(acumulado);
   }
   
-  const maxIngreso = Math.max(...ingresos, META_MENSUAL, 1);
+  const maxIngreso = Math.max(...ingresos, META_MENSUAL, p ? p.proyeccionMes : 0, 1);
   const width = 300;
   const height = 180;
   const padding = 10;
+  const xDe = i => padding + (i / Math.max(diasEnMes - 1, 1)) * (width - padding * 2);
+  const yDe = v => height - padding - ((v / maxIngreso) * (height - padding * 2));
   
   let pathData = '';
   let areaData = '';
   ingresos.forEach((valor, index) => {
-    const x = padding + (index / (diasEnMes - 1)) * (width - padding * 2);
-    const y = height - padding - ((valor / maxIngreso) * (height - padding * 2));
+    const x = xDe(index);
+    const y = yDe(valor);
     pathData += `${index === 0 ? 'M' : 'L'} ${x} ${y} `;
     if (index === 0) areaData = `M ${x} ${height - padding} L ${x} ${y} `;
     else areaData += `L ${x} ${y} `;
   });
-  areaData += `L ${width - padding} ${height - padding} Z`;
+  areaData += `L ${xDe(ingresos.length - 1)} ${height - padding} Z`;
   
   svg.innerHTML += `
     <path class="line-area" d="${areaData}" />
     <path class="line-path" d="${pathData}" />
   `;
   
-  const metaY = height - padding - ((META_MENSUAL / maxIngreso) * (height - padding * 2));
+  const metaY = yDe(META_MENSUAL);
   svg.innerHTML += `
     <line x1="${padding}" y1="${metaY}" x2="${width - padding}" y2="${metaY}" 
           stroke="#4CAF50" stroke-width="2" stroke-dasharray="5,5" opacity="0.5"/>
   `;
+
+  if (p && ingresos.length && p.diaActual < diasEnMes) {
+    const x0 = xDe(ingresos.length - 1), y0 = yDe(acumulado);
+    svg.innerHTML += `
+      <line x1="${x0}" y1="${y0}" x2="${xDe(diasEnMes - 1)}" y2="${yDe(p.proyeccionMes)}"
+            stroke="#999" stroke-width="2" stroke-dasharray="2,4" stroke-linecap="round"/>
+      <circle cx="${x0}" cy="${y0}" r="4" fill="#B3253D"/>
+    `;
+  }
+
+  const leyenda = document.getElementById('leyendaTendencia');
+  if (leyenda) {
+    leyenda.innerHTML = `<span>Vendido en el mes</span><span class="ley-meta">Meta $${META_MENSUAL}</span>` +
+      (p && p.diaActual < diasEnMes ? `<span class="ley-proy">Al ritmo actual</span>` : '');
+  }
 }
 
 // ---------- PLAN 2027 ----------
@@ -5382,7 +5239,7 @@ function etiquetaPeriodoEF(periodo) {
 // Mismo cálculo que la Ganancia del Resumen: ventas - gastos del día - nómina por días - publicidad y otros pagos
 // (los pagos a empleados no se restan otra vez porque ya están en la nómina)
 function resultadosEF(periodo) {
-  const r = { ventas: 0, categorias: {}, sinDetalle: 0, nomina: 0, nominaJuan: 0, gastosDia: 0, publicidad: 0, otros: 0, otrosPorConcepto: {}, sinDatos: [] };
+  const r = { ventas: 0, categorias: {}, sinDetalle: 0, nomina: 0, nominaJuan: 0, porOperario: {}, pagadoEmpleados: 0, gastosDia: 0, publicidad: 0, otros: 0, otrosPorConcepto: {}, sinDatos: [] };
   tramosPeriodoEF(periodo).forEach(t => {
     const dm = datosDeMesEF(t.y, t.m);
     if (!dm) r.sinDatos.push(MESES_CORTOS[t.m]);
@@ -5405,12 +5262,17 @@ function resultadosEF(periodo) {
           const p = pagoDiaEF(d, op.id);
           r.nomina += p;
           if (op.id === 'juan') r.nominaJuan += p;
+          if (d[op.id]) {
+            if (!r.porOperario[op.id]) r.porOperario[op.id] = { nombre: op.nombre, dias: 0, pago: 0 };
+            r.porOperario[op.id].dias++;
+            r.porOperario[op.id].pago += p;
+          }
         });
       }
     }
     pagosEnTramoEF(t).forEach(p => {
-      if (p.categoria === 'empleados') return;
       const monto = parseFloat(p.monto) || 0;
+      if (p.categoria === 'empleados') { r.pagadoEmpleados += monto; return; }
       if (p.categoria === 'publicidad') { r.publicidad += monto; return; }
       r.otros += monto;
       const concepto = String(p.concepto || '').trim() || 'Sin concepto';
@@ -5452,6 +5314,28 @@ function renderEstadoResultados() {
   const filasOtros = top.map(c => filaEF(escHTML(c.nombre), fmtEF(c.monto), '', true)).join('') +
     (resto > 0.005 ? filaEF('Lo demás', fmtEF(resto), '', true) : '');
 
+  // Nómina: cada persona y el techo de nómina (el mismo % que la tarjeta de Nómina)
+  const filasNomina = operarios.filter(op => r.porOperario[op.id]).map(op => {
+    const id = op.id, o = r.porOperario[id];
+    return filaEF(escHTML(o.nombre) + (id === 'juan' ? ' (tu pago)' : ''), `${o.dias}d · ${fmtEF(o.pago)}`, '', true);
+  }).join('');
+  const techoNomina = r.ventas * TECHO_NOMINA_PCT / 100;
+  const espacioNomina = techoNomina - r.nomina;
+  const llenado = barraTecho(r.nomina, techoNomina);
+  const bloqueTecho = (r.ventas > 0.005 || r.nomina > 0.005) ? `
+        <div class="q-bar-wrap">
+          <div class="q-bar"><div class="q-bar-fill" style="width:${llenado.pct}%; background:${llenado.color};"></div></div>
+          <div class="q-bar-caption">${fmtEF(r.nomina)} de ${fmtEF(techoNomina)} de techo (${TECHO_NOMINA_PCT}% de ventas)</div>
+        </div>
+        <div class="payroll-row q-sub" style="opacity:1;">
+          <span>${espacioNomina >= 0 ? 'Espacio disponible' : 'Excedido por'}</span>
+          <span style="font-weight:600; color:${espacioNomina >= 0 ? '#8BC34A' : '#F44336'}">${fmtEF(Math.abs(espacioNomina))}</span>
+        </div>` : '';
+  const filaPagado = r.pagadoEmpleados > 0.005 ? filaEF('Ya pagado a empleados', fmtEF(r.pagadoEmpleados), '', true) : '';
+  // Ventas contra la meta del período
+  const meta = periodoEF === 'mes' ? META_MENSUAL : (periodoEF === 'q1' || periodoEF === 'q2') ? META_QUINCENAL : 0;
+  const notaMeta = meta > 0 ? `${Math.round(r.ventas / meta * 100)}% de la meta` : '';
+
   const margen = r.ventas > 0 ? r.utilidad / r.ventas * 100 : null;
   const chip = (p, t) => `<button type="button" class="caja-tipo-btn${periodoEF === p ? ' activo' : ''}" onclick="elegirPeriodoEF('${p}')">${t}</button>`;
 
@@ -5462,12 +5346,12 @@ function renderEstadoResultados() {
       <div class="q-block">
         <div class="q-block-title">Ingresos</div>
         ${filasIngresos}
-        ${filaEF('<strong>Total ingresos</strong>', `<strong>${fmtEF(r.ventas)}</strong>`)}
+        ${filaEF('<strong>Total ingresos</strong>', `<strong>${fmtEF(r.ventas)}</strong>`, notaMeta)}
       </div>
       <div class="q-block">
         <div class="q-block-title">Gastos</div>
         ${filaEF('Nómina', fmtEF(r.nomina), pctDe(r.nomina))}
-        ${r.nominaJuan > 0.005 ? filaEF('Incluye tu pago', fmtEF(r.nominaJuan), '', true) : ''}
+        ${filasNomina}${bloqueTecho}${filaPagado}
         ${r.publicidad > 0.005 ? filaEF('Publicidad', fmtEF(r.publicidad), pctDe(r.publicidad)) : ''}
         ${r.otros > 0.005 ? filaEF('Otros gastos', fmtEF(r.otros), pctDe(r.otros)) + filasOtros : ''}
         ${r.gastosDia > 0.005 ? filaEF('Gastos del día', fmtEF(r.gastosDia), pctDe(r.gastosDia)) : ''}
