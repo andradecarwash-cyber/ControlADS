@@ -2895,17 +2895,6 @@ body.modo-tablet .cli-fila { cursor: default; }
       </div>
     </details>
 
-    <details class="settings-group mas-seccion" data-seccion="vehiculos">
-      <summary class="mas-titulo">Tipos de vehículo</summary>
-      <div class="hint" style="font-size:12px; color:#888; margin-bottom:8px;">
-        Actuales: <span id="resumenTiposVehiculo">-</span>
-      </div>
-      <div class="hint" style="font-size:12px; color:#888; margin-bottom:10px;">
-        Para un detalle extra del vehículo (ej. "2 filas", "doble cabina") ya no hace falta crear un tipo nuevo: al confirmar la venta te preguntará un detalle opcional.
-      </div>
-      <button class="btn btn-secondary" onclick="restablecerTiposVehiculo()">Restablecer a Sedán / SUV-Pickup / Motocicleta</button>
-    </details>
-
     <details class="settings-group mas-seccion" data-seccion="transferir">
       <summary class="mas-titulo">Transferir datos</summary>
       <button class="btn btn-primary" onclick="descargarReporteCSV()">Descargar reporte (Excel)</button>
@@ -8494,23 +8483,6 @@ async function eliminarVehiculoCatalogo(id) {
   catalogoVehiculos = catalogoVehiculos.filter(x => x.id !== id);
   guardarCatalogoVehiculos();
   renderCatalogoVehiculos();
-}
-
-async function restablecerTiposVehiculo() {
-  const ok = await modalConfirmar(
-    '¿Restablecer tipos de vehículo?',
-    'Volverán a quedar solo Sedán, SUV/Pickup y Motocicleta. No borra ninguna venta ya registrada; ahora puedes agregar un detalle como "2 filas" al confirmar cada venta.',
-    'Restablecer', true
-  );
-  if (!ok) return;
-  catalogoVehiculos = [
-    { id: 'sedan', nombre: 'Sedán' },
-    { id: 'suv', nombre: 'SUV/Pickup' },
-    { id: 'moto', nombre: 'Motocicleta' }
-  ];
-  guardarCatalogoVehiculos();
-  renderCatalogoVehiculos();
-  mostrarToast('Tipos de vehículo restablecidos');
 }
 
 // ===================================================================================
