@@ -1425,6 +1425,10 @@ body {
   color: #999;
 }
 /* Plan 2027 */
+.rep-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.rep-tabs .caja-tipo-btn { padding: 10px 4px; font-size: 13px; }
+.plan-sep { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #999; margin: 12px 0 6px; }
+.qhist-row.best .plan-valor { color: #B3253D; }
 /* Estado de resultados y balance general */
 .ef-periodos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
 .ef-periodos .caja-tipo-btn { padding: 9px 4px; font-size: 13px; }
@@ -2672,35 +2676,9 @@ body.modo-tablet .cli-fila { cursor: default; }
       </div>
     </div>
     
-    <details class="mas-seccion mas-libre plegable" data-seccion="res-proyeccion">
-      <summary class="mas-titulo">Cómo va el mes <span class="mas-dato" id="resDatoProyeccion"></span></summary>
-      <div id="panelProyeccion"></div>
-      <div class="chart-card">
-        <svg class="line-chart" id="chartTendencia" viewBox="0 0 300 180"></svg>
-        <div class="tendencia-leyenda" id="leyendaTendencia"></div>
-      </div>
-    </details>
-
-    <details class="mas-seccion mas-libre plegable solo-personal" data-seccion="res-resultados">
-      <summary class="mas-titulo">Estado de resultados <span class="mas-dato" id="resDatoResultados"></span></summary>
-      <div id="panelEstadoResultados"></div>
-    </details>
-
-    <details class="mas-seccion mas-libre plegable solo-personal" data-seccion="res-balance">
-      <summary class="mas-titulo">Balance general <span class="mas-dato" id="resDatoBalance"></span></summary>
-      <div id="panelBalanceGeneral"></div>
-    </details>
-
-    <details class="mas-seccion mas-libre plegable" data-seccion="res-ventas-mes">
-      <summary class="mas-titulo">Ventas por mes</summary>
-      <div class="chart-card">
-        <div id="chartQuincenas"></div>
-      </div>
-    </details>
-
-    <details class="mas-seccion mas-libre plegable" data-seccion="res-metas">
-    <summary class="mas-titulo">Metas <span class="mas-dato" id="resDatoMetas"></span></summary>
-    <div class="goals-container">
+    <details class="mas-seccion mas-libre plegable" data-seccion="res-mes">
+      <summary class="mas-titulo">Este mes <span class="mas-dato" id="resDatoMes"></span></summary>
+      <div class="goals-container">
       <div class="goal-ritmo plan-nota-metas" id="metasDelPlan" style="display:none;">En 2027 estas metas salen del Plan 2027.</div>
       <div class="goal-card">
         <div class="goal-header">
@@ -2729,10 +2707,14 @@ body.modo-tablet .cli-fila { cursor: default; }
             <span>Progreso: <span class="goal-stat-value" id="pctMensual">0%</span></span>
             <span id="faltaMensualLinea">Faltan: <span class="goal-stat-value" id="faltaMensual">$0</span></span>
           </div>
-          <div class="goal-ritmo" id="ritmoMensual"></div>
         </div>
       </div>
       
+      <div id="panelProyeccion"></div>
+      <div class="chart-card">
+        <svg class="line-chart" id="chartTendencia" viewBox="0 0 300 180"></svg>
+        <div class="tendencia-leyenda" id="leyendaTendencia"></div>
+      </div>
       <div class="goal-card">
         <div class="goal-header">
           <h3 class="goal-title">Meta Quincenal</h3>
@@ -2794,11 +2776,21 @@ body.modo-tablet .cli-fila { cursor: default; }
           </div>
         </div>
       </div>
-    </div>
+      </div>
     </details>
 
-    <details class="mas-seccion mas-libre plegable solo-personal" data-seccion="res-plan2027">
-      <summary class="mas-titulo">Plan 2027 <span class="mas-dato" id="resDatoPlan"></span></summary>
+    <details class="mas-seccion mas-libre plegable solo-personal" data-seccion="res-reportes">
+      <summary class="mas-titulo">Reportes <span class="mas-dato" id="resDatoReportes"></span></summary>
+      <div class="rep-tabs">
+        <button type="button" class="caja-tipo-btn activo" data-rep="resultados" onclick="verReporte('resultados')">Estado de resultados</button>
+        <button type="button" class="caja-tipo-btn" data-rep="balance" onclick="verReporte('balance')">Balance general</button>
+      </div>
+      <div id="panelEstadoResultados" class="rep-panel"></div>
+      <div id="panelBalanceGeneral" class="rep-panel" style="display:none;"></div>
+    </details>
+
+    <details class="mas-seccion mas-libre plegable solo-personal" data-seccion="res-ano">
+      <summary class="mas-titulo">El año <span class="mas-dato" id="resDatoPlan"></span></summary>
       <div id="panelPlan2027"></div>
     </details>
 
@@ -4125,18 +4117,15 @@ function ventasDelMesEnPantalla() {
 function generarPanelProyeccion() {
   const container = document.getElementById('panelProyeccion');
   if (!container) return;
-  const datoProy = document.getElementById('resDatoProyeccion');
   const p = proyeccionDelMes();
 
   // Mes que ya pasó (o futuro): solo la gráfica, con lo vendido contra la meta
   if (!p) {
     container.innerHTML = '';
-    if (datoProy) datoProy.textContent = `$${ventasDelMesEnPantalla().toFixed(0)} de $${META_MENSUAL}`;
     return;
   }
 
   const { ingresoTotal, promedioDiario, diasHabilesRestantes, proyeccionMes } = p;
-  if (datoProy) datoProy.textContent = `$${proyeccionMes.toFixed(0)} de $${META_MENSUAL}`;
   const diferenciaMeta = proyeccionMes - META_MENSUAL;
   const faltaMes = META_MENSUAL - ingresoTotal;
   const necesitaPorDia = diasHabilesRestantes > 0 ? Math.ceil(faltaMes / diasHabilesRestantes) : 0;
@@ -4152,12 +4141,8 @@ function generarPanelProyeccion() {
   
   container.innerHTML = `
     <div class="projection-panel">
-      <div class="projection-title">PROYECCIÓN DEL MES</div>
+      <div class="projection-title">SI SIGUES A ESTE RITMO</div>
       <div class="projection-grid">
-        <div class="projection-row">
-          <span class="projection-label">Vendido hasta hoy:</span>
-          <span class="projection-value">$${ingresoTotal.toFixed(0)}</span>
-        </div>
         <div class="projection-row">
           <span class="projection-label">Al ritmo actual llegarás a:</span>
           <span class="projection-value ${diferenciaMeta >= 0 ? 'positive' : 'negative'}">
@@ -4909,6 +4894,8 @@ function planMesVista() {
 function metaVigente(tipo) {
   const p = planMesVista();
   if (p) return tipo === 'mensual' ? p.ventas : tipo === 'quincenal' ? p.quincena : p.diaria;
+  // La misma meta que se edita en Este mes, para que todo Resumen diga lo mismo
+  try { if (metas && metas[tipo] > 0) return metas[tipo]; } catch (e) { /* metas todavía no existe */ }
   return META_BASE[tipo];
 }
 
@@ -5010,6 +4997,26 @@ function renderPlan2027() {
     </div>`;
   }).join('');
 
+  // Lo vendido antes del plan (desde julio 2026), para ver cada mes junto a las metas de 2027
+  const hist = [];
+  for (let y = INICIO_HISTORIAL.year, m = INICIO_HISTORIAL.mes; y < Y; ) {
+    if (new Date(y, m, 1) <= hoy) hist.push({ y, m, r: resumenMesPlan(y, m) });
+    m++; if (m > 11) { m = 0; y++; }
+  }
+  const maxHist = Math.max(1, ...hist.map(h => h.r ? h.r.ventas : 0));
+  const mejorHist = hist.reduce((a, h) => (h.r && h.r.ventas > (a && a.r ? a.r.ventas : 0) ? h : a), null);
+  const filasHist = hist.map(h => {
+    const enCurso = h.y === hoy.getFullYear() && h.m === hoy.getMonth();
+    return `<div class="qhist-row plan-fila${h === mejorHist ? ' best' : ''}">
+      <span class="qhist-label">${MESES_CORTOS[h.m]}${enCurso ? '*' : ''}</span>
+      ${h.r
+        ? `<span class="qhist-track"><span class="qhist-fill" style="display:block; width:${(h.r.ventas / maxHist * 100).toFixed(1)}%;"></span></span>
+           <span class="plan-valor">${fmtPlan(h.r.ventas)}</span>`
+        : `<span class="qhist-track" style="background:none;"><span class="qhist-empty">sin datos en este equipo</span></span><span class="plan-valor"></span>`}
+    </div>`;
+  }).join('');
+  const enCursoHist = hist.find(h => h.y === hoy.getFullYear() && h.m === hoy.getMonth());
+
   cont.innerHTML = `
     <div class="plan-card">
       <div class="plan-etq">Meta del año · escenario base</div>
@@ -5017,6 +5024,12 @@ function renderPlan2027() {
       ${yaEmpezo ? `<div class="goal-progress-bar"><div class="goal-progress-fill" style="width:${Math.min(pctAno, 100)}%"></div></div>` : ''}
       <div class="plan-linea">${lineaRitmo}</div>
       <div class="plan-escenarios">Piso ${fmtPlan(Math.round(sumaPlan(P.conservador) / 50) * 50)} · Base ${fmtPlan(totalBase)} · Meta alta ${fmtPlan(Math.round(sumaPlan(P.metaAlta) / 50) * 50)}</div>
+    </div>
+    <div class="plan-card">
+      <div class="plan-etq">Mes por mes</div>
+      ${filasHist ? `<div class="plan-sep">${Y - 1} · lo vendido</div>${filasHist}<div class="plan-sep">${Y} · lo vendido contra la meta</div>` : ''}
+      ${filas}
+      <div class="qhist-caption">${filasHist ? `En ${Y - 1}, en rojo el mejor mes${mejorHist ? ` (${MESES_CORTOS[mejorHist.m]}, ${fmtPlan(mejorHist.r.ventas)})` : ''}${enCursoHist ? `; ${MESES_CORTOS[enCursoHist.m]} todavía está en curso` : ''}. ` : ''}En ${Y}, en verde los meses que llegan a la meta.</div>
     </div>
     <div class="plan-card">
       <div class="plan-etq">${MESES[mDet]} ${Y}${yearActual === Y ? '' : ' · el primer mes'}</div>
@@ -5030,14 +5043,10 @@ function renderPlan2027() {
         ${tile('Ticket promedio', rm ? Math.round(ticketReal) : null, pm.ticket, true)}
       </div>
     </div>
-    <div class="plan-card">
-      <div class="plan-etq">Mes por mes</div>
-      ${filas}
-      <div class="qhist-caption">En verde los meses que llegaron a la meta. Las metas de Resumen siguen este plan en 2027.</div>
-    </div>`;
+`;
 
   const dato = document.getElementById('resDatoPlan');
-  if (dato) dato.textContent = yaEmpezo ? `${pctAno}% del año` : fmtPlan(totalBase);
+  if (dato) dato.textContent = yaEmpezo ? `${pctAno}% del año` : `Meta ${Y} ${fmtPlan(totalBase)}`;
 }
 
 // GOALS FUNCTIONS
@@ -5156,8 +5165,8 @@ function actualizarMetas() {
   document.getElementById('metaMensualActual').textContent = `$${ingresoTotal.toFixed(0)}`;
   document.getElementById('progressMensual').style.width = Math.min(pctMensual, 100) + '%';
   document.getElementById('pctMensual').textContent = pctMensual + '%';
-  const datoMetas = document.getElementById('resDatoMetas');
-  if (datoMetas) datoMetas.textContent = `Mes ${pctMensual}%`;
+  const datoMes = document.getElementById('resDatoMes');
+  if (datoMes) datoMes.textContent = `$${Math.round(ingresoTotal).toLocaleString('en-US')} de $${Math.round(metaMen).toLocaleString('en-US')}`;
   textoFaltaMeta('faltaMensualLinea', metaMen - ingresoTotal);
   const ritmo = document.getElementById('ritmoMensual');
   if (ritmo) {
@@ -5382,8 +5391,11 @@ function renderEstadoResultados() {
       ${r.sinDatos.length ? `<div class="ef-nota">No hay ventas guardadas de: ${r.sinDatos.join(', ')}.</div>` : ''}
     </div>`;
 
-  const dato = document.getElementById('resDatoResultados');
-  if (dato) dato.textContent = r.ventas > 0.005 || r.gastos > 0.005 ? fmtEF(resultadosEF('mes').utilidad) : '';
+  const dato = document.getElementById('resDatoReportes');
+  if (dato) {
+    const u = resultadosEF('mes').utilidad;
+    dato.textContent = r.ventas > 0.005 || r.gastos > 0.005 ? `${u >= 0 ? 'Utilidad' : 'Pérdida'} ${fmtEF(Math.abs(u))}` : '';
+  }
 }
 
 // Balance de hoy: la caja del mes en curso (igual que "Queda en caja"), ahorro, inventario y anticipos
@@ -5468,18 +5480,26 @@ function renderBalanceGeneral() {
       </div>
       <div class="ef-nota">Efectivo y cuenta salen de Caja de este mes, igual que "Queda en caja". La app no sabe de préstamos, deudas con proveedores ni cuánto ha perdido de valor el equipo.</div>
     </div>`;
-  const dato = document.getElementById('resDatoBalance');
-  if (dato) dato.textContent = fmtEF(b.patrimonio);
 }
 
 function renderEstadosFinancieros() {
   renderEstadoResultados();
   renderBalanceGeneral();
 }
+// Reportes: una pestaña a la vez, Estado de resultados o Balance general
+var reporteVisible = 'resultados';
+function verReporte(cual) {
+  reporteVisible = cual === 'balance' ? 'balance' : 'resultados';
+  document.querySelectorAll('.rep-tabs [data-rep]').forEach(b => b.classList.toggle('activo', b.dataset.rep === reporteVisible));
+  const er = document.getElementById('panelEstadoResultados');
+  const bg = document.getElementById('panelBalanceGeneral');
+  if (er) er.style.display = reporteVisible === 'resultados' ? '' : 'none';
+  if (bg) bg.style.display = reporteVisible === 'balance' ? '' : 'none';
+}
 // Al abrir una de las dos secciones se vuelve a calcular, por si cambió algo en Caja, Pagos o Inventario
 document.addEventListener('toggle', e => {
   const sec = e.target;
-  if (sec && sec.matches && sec.open && sec.matches('details[data-seccion="res-resultados"], details[data-seccion="res-balance"]')) {
+  if (sec && sec.matches && sec.open && sec.matches('details[data-seccion="res-reportes"]')) {
     try { renderEstadosFinancieros(); } catch (err) { console.error('Estados financieros:', err); }
   }
 }, true);
