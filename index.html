@@ -2702,10 +2702,6 @@ body.modo-tablet .cli-fila { cursor: default; }
       <div id="panelPlan2027"></div>
     </details>
 
-    <details class="mas-seccion mas-libre plegable solo-personal" data-seccion="res-desafios">
-      <summary class="mas-titulo">Desafíos del mes <span class="mas-dato" id="resDatoDesafios"></span></summary>
-      <div id="listaDesafios"></div>
-    </details>
   </div>
 </div>
 
@@ -5468,6 +5464,8 @@ document.addEventListener('toggle', e => {
 }, true);
 
 // ---------- DESAFÍOS DEL MES ----------
+// La sección salió de Resumen (dic 2026): el Plan 2027 ya trae cerámicos, tapicerías y servicios por mes.
+// Los desafíos guardados se quedan en los datos; renderDesafios no hace nada si no está #listaDesafios.
 // Cada desafío: { id, mes: 'AAAA-MM', tipo: 'categoria' | 'servicio', objetivo, meta }
 var desafios = (() => {
   try { return JSON.parse(localStorage.getItem('andrade_desafios') || '[]'); } catch (e) { return []; }
