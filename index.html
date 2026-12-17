@@ -6112,9 +6112,13 @@ function fechaPagoNomina(q) {
   return fechaLocalISO(f);
 }
 
-// Día de pago de la quincena vista (15, o último día del mes) y si ya llegó.
-// Antes de ese día la nómina se va acumulando: no se marca nada como pendiente.
-function diaPagoQuincena(q) { return rangoQuincena(q).fin; }
+// Día de pago de la quincena vista: el 15, o el último día del mes. Si cae domingo,
+// se paga el sábado anterior (el sábado cuenta como día hábil). Antes de ese día la
+// nómina se va acumulando: no se marca nada como pendiente.
+function diaPagoQuincena(q) {
+  const fin = rangoQuincena(q).fin;
+  return new Date(yearActual, mesActual, fin).getDay() === 0 ? fin - 1 : fin;
+}
 function quincenaParaPagar(q) {
   const hoy = new Date();
   const h = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
