@@ -2415,7 +2415,16 @@ button.nomina-pagado { cursor: pointer; }
 
 /* Acceso Tablet: solo Ventas e Inventario, sin borrar ni precios */
 body.modo-tablet .solo-personal { display: none !important; }
-body.modo-tablet .bottom-nav { grid-template-columns: repeat(3, 1fr); }
+body.modo-tablet .bottom-nav { grid-template-columns: repeat(4, 1fr); }
+/* Catálogo para clientes dentro de la app, solo en la tablet */
+.solo-tablet { display: none !important; }
+body.modo-tablet .solo-tablet { display: flex !important; }
+body.modo-tablet .nav-mas { order: 2; }
+.cat-tablet { position: fixed; inset: 0; z-index: 3000; background: #f5f5f3; display: none; flex-direction: column; }
+.cat-tablet.abierto { display: flex; }
+.cat-tablet-barra { display: flex; align-items: center; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); background: #fff; border-bottom: 1px solid #eee; }
+.cat-tablet-barra button { border: none; background: none; font: inherit; font-size: 15px; font-weight: 700; color: #B3253D; padding: 8px 10px; cursor: pointer; }
+.cat-tablet iframe { flex: 1; width: 100%; border: 0; background: #f5f5f3; }
 body.modo-tablet #tab-ajustes .settings-container > :not(#grupoCuentaNube):not(#bloqueCerrarSesion):not(#masPie) { display: none !important; }
 body.modo-tablet .cli-fila { cursor: default; }
 .btn-anular-tablet { background: white; color: #B3253D; border: 1.5px solid #B3253D; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -2940,10 +2949,19 @@ body.modo-tablet .cli-fila { cursor: default; }
     <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.3c2.1.6 3.5 2.6 3.5 5.7"/></svg><span class="nav-badge" id="badgeClientes" style="display:none;"></span></div>
     <div class="nav-label">Clientes</div>
   </button>
-  <button class="nav-item" onclick="cambiarTab('ajustes')">
+  <button class="nav-item nav-mas" onclick="cambiarTab('ajustes')">
     <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor" stroke="none"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="16" cy="12" r="2" fill="currentColor" stroke="none"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="7" cy="18" r="2" fill="currentColor" stroke="none"/></svg></div>
     <div class="nav-label">Más</div>
   </button>
+  <button class="nav-item solo-tablet" id="navCatalogoTablet" onclick="abrirCatalogoTablet()">
+    <div class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg></div>
+    <div class="nav-label">Catálogo</div>
+  </button>
+</div>
+
+<div class="cat-tablet" id="catTablet">
+  <div class="cat-tablet-barra"><button type="button" onclick="cerrarCatalogoTablet()">‹ Volver a la app</button></div>
+  <iframe id="catTabletFrame" title="Catálogo de servicios"></iframe>
 </div>
 
 <div id="pantallaLogin" class="pantalla-login" style="display:none;">
@@ -7307,6 +7325,18 @@ async function compartirCatalogoClientes() {
   } else {
     modalTextoLargo('Link del catálogo', 'Copia este link y mándalo a tus clientes.', { soloLectura: true, valor: url });
   }
+}
+
+// ---------- CATÁLOGO EN LA TABLET ----------
+// La misma página que ven los clientes, dentro de la app, para enseñarla a quien llega sin cita.
+function abrirCatalogoTablet() {
+  const frame = document.getElementById('catTabletFrame');
+  frame.src = linkCatalogoClientes() + '?modo=tablet';
+  document.getElementById('catTablet').classList.add('abierto');
+}
+function cerrarCatalogoTablet() {
+  document.getElementById('catTablet').classList.remove('abierto');
+  document.getElementById('catTabletFrame').src = 'about:blank';
 }
 
 // ---------- ENVIAR UN SERVICIO ----------

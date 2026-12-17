@@ -51,6 +51,8 @@
   .cat-intro{font-size:14px;color:var(--body);background:var(--card);border-left:3px solid var(--red);padding:8px 12px;margin:4px 0 14px;border-radius:0 8px 8px 0}
   .tiers{margin-top:10px;display:grid;gap:6px}
   .tier{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-top:1px dashed var(--line);padding-top:6px}
+  /* En la tablet del local: sin Agendar, se agenda ahí mismo con el equipo */
+  .tablet .book,.tablet #btnAgendarTop,.tablet .cta{display:none!important}
   .card.enlazada{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
   .tier.sel{color:var(--red);font-weight:700}
   ul{list-style:none;margin-top:12px;display:grid;gap:5px}
@@ -472,6 +474,7 @@
 
   // ---------- Link directo a un servicio: catalogo.html?s=limpieza-de-tapiceria&v=camioneta ----------
   function slug(t) { return quitarTildes(t).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+  try { if (/[?&]modo=tablet\b/.test(location.search)) document.documentElement.classList.add('tablet'); } catch (e) {}
   var enlace = { s: '', v: '', idx: -1, tier: -1 };
   try {
     var q = new URLSearchParams(location.search);
