@@ -1907,6 +1907,7 @@ body {
 .nomina-persona-nombre { font-size: 14px; font-weight: 600; }
 .nomina-persona-sub { font-size: 11px; color: #999; }
 .nomina-pagar-btn { border: none; border-radius: 16px; padding: 6px 12px; font-size: 13px; font-weight: 600; background: #B3253D; color: #fff; white-space: nowrap; cursor: pointer; }
+.nomina-espera { color: #999; font-size: 13px; white-space: nowrap; padding: 6px 4px; }
 .nomina-pagado { border: none; background: none; color: #4caf50; font-size: 13px; font-weight: 600; white-space: nowrap; padding: 6px 4px; }
 button.nomina-pagado { cursor: pointer; }
 
@@ -6111,19 +6112,32 @@ function fechaPagoNomina(q) {
   return fechaLocalISO(f);
 }
 
+// Día de pago de la quincena vista (15, o último día del mes) y si ya llegó.
+// Antes de ese día la nómina se va acumulando: no se marca nada como pendiente.
+function diaPagoQuincena(q) { return rangoQuincena(q).fin; }
+function quincenaParaPagar(q) {
+  const hoy = new Date();
+  const h = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  return h >= new Date(yearActual, mesActual, diaPagoQuincena(q));
+}
+const textoDiaPago = q => `Se paga el ${diaPagoQuincena(q)} de ${MESES_AGL[mesActual]}`;
+
 function filasNominaHTML(q) {
+  const listo = quincenaParaPagar(q);
   const filas = operarios.map(op => {
     const nomina = nominaQuincena(q, op.id);
     const suyos = pagosDeOperarioQuincena(q, op);
     const pagado = sumaPagos(suyos);
     if (nomina < 0.005 && pagado < 0.005) return '';
     const falta = Math.round((nomina - pagado) * 100) / 100;
-    const sub = pagado > 0.005 && falta > 0.005
+    const sub = !listo && falta > 0.005
+      ? `Lleva $${nomina.toFixed(2)} hasta hoy${pagado > 0.005 ? ` · ya tiene $${pagado.toFixed(2)}` : ''}`
+      : pagado > 0.005 && falta > 0.005
       ? `Le toca $${nomina.toFixed(2)} · ya tiene $${pagado.toFixed(2)}`
       : `Le toca $${nomina.toFixed(2)}`;
     const porBoton = suyos.some(p => p.nominaQ === claveNominaQ(q));
     const accion = falta > 0.005
-      ? `<button class="nomina-pagar-btn" onclick="pagarNomina(${q}, '${op.id}')">Pagar $${falta.toFixed(2)}</button>`
+      ? (!listo ? `<span class="nomina-espera">El ${diaPagoQuincena(q)}</span>` : `<button class="nomina-pagar-btn" onclick="pagarNomina(${q}, '${op.id}')">Pagar $${falta.toFixed(2)}</button>`)
       : (porBoton
         ? `<button class="nomina-pagado" onclick="deshacerPagoNomina(${q}, '${op.id}')">Pagado ✓</button>`
         : `<span class="nomina-pagado">Pagado ✓</span>`);
@@ -6139,7 +6153,7 @@ function filasNominaHTML(q) {
 // Un toque: anota el pago de lo que falta, en efectivo (se cambia desde el ⋯ del pago)
 function pagarNomina(q, opId) {
   const op = operarios.find(o => o.id === opId);
-  if (!op) return;
+  if (!op || !quincenaParaPagar(q)) return;
   const falta = Math.round((nominaQuincena(q, op.id) - sumaPagos(pagosDeOperarioQuincena(q, op))) * 100) / 100;
   if (falta <= 0.005) return;
   const id = `nom_${Date.now()}_${op.id}`;
@@ -6188,7 +6202,8 @@ function renderPagos() {
     const pagadoEmpleados = sumaPagos(lista.filter(p => p.categoria === 'empleados'));
     const otros = sumaPagos(lista.filter(p => p.categoria !== 'empleados'));
     const filas = [];
-    if (nomina > 0) filas.push(['Nómina calculada', nomina]);
+    const listo = quincenaParaPagar(q);
+    if (nomina > 0) filas.push([listo ? 'Nómina calculada' : 'Nómina hasta hoy', nomina]);
     if (pagadoEmpleados > 0) filas.push(['Pagado a empleados', pagadoEmpleados]);
     if (otros > 0) filas.push(['Publicidad y otros', otros]);
     filas.push(['Total pagos', sumaPagos(lista)]);
@@ -6197,6 +6212,7 @@ function renderPagos() {
     if (nomina > 0 || pagadoEmpleados > 0) {
       const dif = nomina - pagadoEmpleados;
       if (Math.abs(dif) < 0.005) resultado = '<span style="color:#4caf50;">Nómina al día</span>';
+      else if (dif > 0 && !listo) resultado = `<span style="color:#999;">${textoDiaPago(q)}</span>`;
       else if (dif > 0) resultado = `<span style="color:#B3253D;">Falta pagar $${dif.toFixed(2)} de nómina</span>`;
       else resultado = `<span style="color:#999;">Pagaste $${Math.abs(dif).toFixed(2)} de más en nómina</span>`;
     }
