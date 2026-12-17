@@ -1421,6 +1421,12 @@ details.plegable:has(> #panelProyeccion:empty) { display: none; }
   color: #999;
 }
 /* Plan 2027 */
+/* Estado de resultados y balance general */
+.ef-periodos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+.ef-periodos .caja-tipo-btn { padding: 9px 4px; font-size: 13px; }
+.ef-card h3 .q-note { color: rgba(255,255,255,0.75); margin-left: 4px; }
+.ef-card .payroll-row strong { font-weight: 700; }
+.ef-nota { font-size: 12px; line-height: 1.4; color: rgba(255,255,255,0.6); margin-top: 10px; }
 .plan-card { background: white; border-radius: 16px; padding: 16px 18px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
 .plan-etq { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #999; margin-bottom: 4px; }
 .plan-total { font-size: 26px; font-weight: 800; color: #0a0f18; margin-bottom: 8px; }
@@ -2570,6 +2576,16 @@ body.modo-tablet .cli-fila { cursor: default; }
     <details class="mas-seccion mas-libre plegable" data-seccion="res-quincenas">
       <summary class="mas-titulo">Resumen por quincena</summary>
       <div id="resumenQuincenas"></div>
+    </details>
+
+    <details class="mas-seccion mas-libre plegable solo-personal" data-seccion="res-resultados">
+      <summary class="mas-titulo">Estado de resultados <span class="mas-dato" id="resDatoResultados"></span></summary>
+      <div id="panelEstadoResultados"></div>
+    </details>
+
+    <details class="mas-seccion mas-libre plegable solo-personal" data-seccion="res-balance">
+      <summary class="mas-titulo">Balance general <span class="mas-dato" id="resDatoBalance"></span></summary>
+      <div id="panelBalanceGeneral"></div>
     </details>
 
     <details class="mas-seccion mas-libre plegable" data-seccion="res-ventas-mes">
@@ -5310,7 +5326,262 @@ function actualizarMetas() {
   else progDiaria.className = 'goal-progress-fill danger';
   if (typeof renderDesafios === 'function') renderDesafios();
   renderPlan2027();
+  try { renderEstadosFinancieros(); } catch (err) { console.error('Estados financieros:', err); }
 }
+
+// ---------- ESTADO DE RESULTADOS Y BALANCE GENERAL ----------
+// Se arman solo con lo que ya está en la app: ventas, nómina por días, pagos, caja, ahorro, inventario y anticipos.
+let periodoEF = 'mes'; // 'q1' | 'q2' | 'mes' | 'anio'
+const fmtEF = n => `${n < -0.005 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+
+// Días de un mes: el abierto en pantalla, o lo guardado en este teléfono (null si no hay)
+function datosDeMesEF(y, m) {
+  if (y === yearActual && m === mesActual) return datos;
+  try { return JSON.parse(localStorage.getItem(`andrade_${y}_${m}`) || 'null'); } catch (e) { return null; }
+}
+function pagoDiaEF(d, persona) {
+  if (!d || !d[persona]) return 0;
+  if (d.pagoCustom && d.pagoCustom[persona] !== undefined && d.pagoCustom[persona] !== null) return parseFloat(d.pagoCustom[persona]) || 0;
+  return getSalario(persona);
+}
+function pagosEnTramoEF(t) {
+  return pagos.filter(p => {
+    if (!p || !p.fecha) return false;
+    const f = new Date(p.fecha + 'T00:00:00');
+    return f.getFullYear() === t.y && f.getMonth() === t.m && f.getDate() >= t.desde && f.getDate() <= t.hasta;
+  });
+}
+
+// Tramos de días que cubre el período elegido
+function tramosPeriodoEF(periodo) {
+  const finMes = (y, m) => new Date(y, m + 1, 0).getDate();
+  if (periodo === 'q1') return [{ y: yearActual, m: mesActual, desde: 1, hasta: 15 }];
+  if (periodo === 'q2') return [{ y: yearActual, m: mesActual, desde: 16, hasta: finMes(yearActual, mesActual) }];
+  if (periodo === 'anio') {
+    const hoy = new Date();
+    const desde = yearActual === INICIO_HISTORIAL.year ? INICIO_HISTORIAL.mes : 0;
+    const hasta = yearActual === hoy.getFullYear() ? Math.max(hoy.getMonth(), mesActual) : (yearActual < hoy.getFullYear() ? 11 : mesActual);
+    const lista = [];
+    for (let m = desde; m <= hasta; m++) lista.push({ y: yearActual, m, desde: 1, hasta: finMes(yearActual, m) });
+    return lista;
+  }
+  return [{ y: yearActual, m: mesActual, desde: 1, hasta: finMes(yearActual, mesActual) }];
+}
+
+function etiquetaPeriodoEF(periodo) {
+  const corto = MESES[mesActual].slice(0, 3).toLowerCase();
+  if (periodo === 'q1') return `1 al 15 ${corto} ${yearActual}`;
+  if (periodo === 'q2') return `16 al ${new Date(yearActual, mesActual + 1, 0).getDate()} ${corto} ${yearActual}`;
+  if (periodo === 'anio') {
+    const t = tramosPeriodoEF('anio');
+    return t.length ? `${MESES_CORTOS[t[0].m].toLowerCase()} a ${MESES_CORTOS[t[t.length - 1].m].toLowerCase()} ${yearActual}` : `${yearActual}`;
+  }
+  return `${MESES[mesActual]} ${yearActual}`;
+}
+
+// Mismo cálculo que la Ganancia del Resumen: ventas - gastos del día - nómina por días - publicidad y otros pagos
+// (los pagos a empleados no se restan otra vez porque ya están en la nómina)
+function resultadosEF(periodo) {
+  const r = { ventas: 0, categorias: {}, sinDetalle: 0, nomina: 0, nominaJuan: 0, gastosDia: 0, publicidad: 0, otros: 0, otrosPorConcepto: {}, sinDatos: [] };
+  tramosPeriodoEF(periodo).forEach(t => {
+    const dm = datosDeMesEF(t.y, t.m);
+    if (!dm) r.sinDatos.push(MESES_CORTOS[t.m]);
+    else {
+      for (let dia = t.desde; dia <= t.hasta; dia++) {
+        const d = dm[dia];
+        if (!d || !d.abierto) continue;
+        const ingreso = parseFloat(d.ingreso) || 0;
+        r.ventas += ingreso;
+        let conDetalle = 0;
+        (Array.isArray(d.ventasDetalle) ? d.ventasDetalle : []).forEach(v => {
+          const precio = parseFloat(v && v.precio) || 0;
+          conDetalle += precio;
+          const cat = categoriaDeVenta(v) || 'Otros servicios';
+          r.categorias[cat] = (r.categorias[cat] || 0) + precio;
+        });
+        if (ingreso - conDetalle > 0.005) r.sinDetalle += ingreso - conDetalle;
+        r.gastosDia += parseFloat(d.gastos) || 0;
+        operarios.forEach(op => {
+          const p = pagoDiaEF(d, op.id);
+          r.nomina += p;
+          if (op.id === 'juan') r.nominaJuan += p;
+        });
+      }
+    }
+    pagosEnTramoEF(t).forEach(p => {
+      if (p.categoria === 'empleados') return;
+      const monto = parseFloat(p.monto) || 0;
+      if (p.categoria === 'publicidad') { r.publicidad += monto; return; }
+      r.otros += monto;
+      const concepto = String(p.concepto || '').trim() || 'Sin concepto';
+      const k = normalizarTexto(concepto);
+      if (!r.otrosPorConcepto[k]) r.otrosPorConcepto[k] = { nombre: concepto, monto: 0 };
+      r.otrosPorConcepto[k].monto += monto;
+    });
+  });
+  r.gastos = r.nomina + r.gastosDia + r.publicidad + r.otros;
+  r.utilidad = r.ventas - r.gastos;
+  return r;
+}
+
+function elegirPeriodoEF(p) {
+  periodoEF = p;
+  renderEstadoResultados();
+}
+
+function filaEF(texto, valor, nota, sub) {
+  return `<div class="payroll-row${sub ? ' q-sub' : ''}"><span>${texto}${nota ? ` <span class="q-note">${nota}</span>` : ''}</span><span>${valor}</span></div>`;
+}
+
+function renderEstadoResultados() {
+  const cont = document.getElementById('panelEstadoResultados');
+  if (!cont) return;
+  const r = resultadosEF(periodoEF);
+  const pctDe = v => r.ventas > 0 ? `${Math.round(v / r.ventas * 100)}%` : '';
+
+  const cats = Object.entries(r.categorias).filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]);
+  if (r.sinDetalle > 0.005) cats.push(['Sin detalle de servicio', r.sinDetalle]);
+  const filasIngresos = cats.length
+    ? cats.map(([c, v]) => filaEF(escHTML(c), fmtEF(v), pctDe(v), true)).join('')
+    : `<div class="payroll-row q-sub" style="opacity:0.6;"><span>Sin ventas en este período</span><span></span></div>`;
+
+  // Otros gastos: los 4 conceptos más grandes y el resto junto
+  const conceptos = Object.values(r.otrosPorConcepto).sort((a, b) => b.monto - a.monto);
+  const top = conceptos.slice(0, 4);
+  const resto = conceptos.slice(4).reduce((s, c) => s + c.monto, 0);
+  const filasOtros = top.map(c => filaEF(escHTML(c.nombre), fmtEF(c.monto), '', true)).join('') +
+    (resto > 0.005 ? filaEF('Lo demás', fmtEF(resto), '', true) : '');
+
+  const margen = r.ventas > 0 ? r.utilidad / r.ventas * 100 : null;
+  const chip = (p, t) => `<button type="button" class="caja-tipo-btn${periodoEF === p ? ' activo' : ''}" onclick="elegirPeriodoEF('${p}')">${t}</button>`;
+
+  cont.innerHTML = `
+    <div class="ef-periodos">${chip('q1', 'Quinc. 1')}${chip('q2', 'Quinc. 2')}${chip('mes', 'Mes')}${chip('anio', 'Año')}</div>
+    <div class="payroll-card ef-card">
+      <h3>Estado de resultados <span class="q-note">${etiquetaPeriodoEF(periodoEF)}</span></h3>
+      <div class="q-block">
+        <div class="q-block-title">Ingresos</div>
+        ${filasIngresos}
+        ${filaEF('<strong>Total ingresos</strong>', `<strong>${fmtEF(r.ventas)}</strong>`)}
+      </div>
+      <div class="q-block">
+        <div class="q-block-title">Gastos</div>
+        ${filaEF('Nómina', fmtEF(r.nomina), pctDe(r.nomina))}
+        ${r.nominaJuan > 0.005 ? filaEF('Incluye tu pago', fmtEF(r.nominaJuan), '', true) : ''}
+        ${r.publicidad > 0.005 ? filaEF('Publicidad', fmtEF(r.publicidad), pctDe(r.publicidad)) : ''}
+        ${r.otros > 0.005 ? filaEF('Otros gastos', fmtEF(r.otros), pctDe(r.otros)) + filasOtros : ''}
+        ${r.gastosDia > 0.005 ? filaEF('Gastos del día', fmtEF(r.gastosDia), pctDe(r.gastosDia)) : ''}
+        ${filaEF('<strong>Total gastos</strong>', `<strong>${fmtEF(r.gastos)}</strong>`, pctDe(r.gastos))}
+      </div>
+      <div class="q-block q-result">
+        <div class="q-block-title">Resultado</div>
+        <div class="payroll-row"><span>${r.utilidad >= 0 ? 'Utilidad' : 'Pérdida'}</span><span style="color:${r.utilidad >= 0 ? '#8BC34A' : '#F44336'}">${fmtEF(r.utilidad)}</span></div>
+        ${margen !== null ? `<div class="q-margin">${margen >= 0 ? `Margen ${margen.toFixed(0)}%: de cada $1 vendido quedan $${(margen / 100).toFixed(2)}` : 'Los gastos fueron más que las ventas'}</div>` : ''}
+      </div>
+      ${r.sinDatos.length ? `<div class="ef-nota">Sin ventas guardadas en este teléfono: ${r.sinDatos.join(', ')}. Usa "Sincronizar historial" en Más para traerlas.</div>` : ''}
+    </div>`;
+
+  const dato = document.getElementById('resDatoResultados');
+  if (dato) dato.textContent = r.ventas > 0.005 || r.gastos > 0.005 ? fmtEF(resultadosEF('mes').utilidad) : '';
+}
+
+// Balance de hoy: la caja del mes en curso (igual que "Queda en caja"), ahorro, inventario y anticipos
+function balanceEF() {
+  const hoy = new Date();
+  const y = hoy.getFullYear(), m = hoy.getMonth();
+  const suma = lista => lista.reduce((s, c) => s + (parseFloat(c.monto) || 0), 0);
+  const cajaMes = caja.filter(c => cajaPerteneceAMes(c, y, m));
+  const entradas = cajaMes.filter(c => !esDeposito(c));
+  const depositos = cajaMes.filter(esDeposito);
+  const pagosMes = pagos.filter(p => {
+    if (!p || !p.fecha) return false;
+    const f = new Date(p.fecha + 'T00:00:00');
+    return f.getFullYear() === y && f.getMonth() === m;
+  });
+  const salen = pagosMes.filter(saleDeCaja);
+  const efectivo = suma(entradas.filter(c => c.tipo === 'efectivo')) - sumaPagos(salen.filter(p => p.desde !== 'cuenta')) - suma(depositos.filter(c => c.desde !== 'cuenta'));
+  const cuenta = suma(entradas.filter(c => c.tipo === 'transferencia')) - sumaPagos(salen.filter(p => p.desde === 'cuenta')) - suma(depositos.filter(c => c.desde === 'cuenta'));
+  const ahorro = ahorradoTotal();
+  const interes = cuentasAhorro().reduce((s, cta) => s + interesEstimado(depositosDeCuenta(cta), cta.tasa), 0);
+  const productos = valorProductosInv();
+  const productosSinPrecio = productosInv().filter(p => !(Number(p.precio) > 0)).length;
+  const equipo = valorEquipoInv();
+  const equipoSinPrecio = equiposInv().filter(p => !(Number(p.precio) > 0)).length;
+  const pendientes = anticipos.filter(a => a && a.estado === 'pendiente');
+  const anticiposRecibidos = pendientes.reduce((s, a) => s + (parseFloat(a.montoAnticipo) || 0), 0);
+
+  // Nómina del mes en curso que se trabajó y todavía no aparece pagada en Pagos
+  let nominaMes = 0, nominaJuanMes = 0;
+  const dm = datosDeMesEF(y, m);
+  if (dm) Object.keys(dm).forEach(dia => {
+    const d = dm[dia];
+    if (d && d.abierto) operarios.forEach(op => {
+      const pago = pagoDiaEF(d, op.id);
+      nominaMes += pago;
+      if (op.id === 'juan') nominaJuanMes += pago;
+    });
+  });
+  const pagosEmpleados = pagosMes.filter(p => p.categoria === 'empleados');
+  const nominaPorPagar = Math.max(0, nominaMes - sumaPagos(pagosEmpleados));
+  const pagadoJuan = sumaPagos(pagosEmpleados.filter(p => p.opId === 'juan' || (!p.opId && normalizarTexto(p.concepto || '') === 'juan')));
+  const tuyoPorPagar = Math.min(nominaPorPagar, Math.max(0, nominaJuanMes - pagadoJuan));
+  const tarjeta = sumaPagos(pagosMes.filter(p => !saleDeCaja(p)));
+
+  const activos = efectivo + cuenta + ahorro + productos + equipo + anticiposRecibidos;
+  const pasivos = nominaPorPagar + tarjeta + anticiposRecibidos;
+  return { y, m, dia: hoy.getDate(), efectivo, cuenta, ahorro, interes, productos, productosSinPrecio, equipo, equipoSinPrecio,
+    anticiposRecibidos, nPendientes: pendientes.length, nominaPorPagar, tuyoPorPagar, tarjeta, activos, pasivos, patrimonio: activos - pasivos };
+}
+
+function renderBalanceGeneral() {
+  const cont = document.getElementById('panelBalanceGeneral');
+  if (!cont) return;
+  const b = balanceEF();
+  const sinPrecio = n => n ? `${n} sin precio` : '';
+  cont.innerHTML = `
+    <div class="payroll-card ef-card">
+      <h3>Balance general <span class="q-note">hoy, ${b.dia} ${MESES[b.m].slice(0, 3).toLowerCase()} ${b.y}</span></h3>
+      <div class="q-block">
+        <div class="q-block-title">Lo que tienes (activos)</div>
+        ${filaEF('Efectivo en caja', fmtEF(b.efectivo))}
+        ${filaEF('Dinero en cuenta', fmtEF(b.cuenta))}
+        ${b.ahorro > 0.005 ? filaEF('Ahorro', fmtEF(b.ahorro), b.interes >= 0.5 ? `+${fmtEF(b.interes)} de interés estimado` : '') : ''}
+        ${filaEF('Productos en inventario', fmtEF(b.productos), sinPrecio(b.productosSinPrecio))}
+        ${filaEF('Equipo', fmtEF(b.equipo), ['a precio de compra', sinPrecio(b.equipoSinPrecio)].filter(Boolean).join(' · '))}
+        ${b.anticiposRecibidos > 0.005 ? filaEF('Anticipos recibidos', fmtEF(b.anticiposRecibidos), 'no están en Caja') : ''}
+        ${filaEF('<strong>Total activos</strong>', `<strong>${fmtEF(b.activos)}</strong>`)}
+      </div>
+      <div class="q-block">
+        <div class="q-block-title">Lo que debes (pasivos)</div>
+        ${b.nominaPorPagar > 0.005 ? filaEF('Nómina trabajada sin pagar', fmtEF(b.nominaPorPagar), 'este mes') : ''}
+        ${b.nominaPorPagar > 0.005 && b.tuyoPorPagar > 0.005 ? filaEF('De eso, lo tuyo', fmtEF(b.tuyoPorPagar), '', true) : ''}
+        ${b.tarjeta > 0.005 ? filaEF('Pagado con tarjeta', fmtEF(b.tarjeta), 'este mes, si no la has pagado') : ''}
+        ${b.anticiposRecibidos > 0.005 ? filaEF('Servicios ya cobrados por hacer', fmtEF(b.anticiposRecibidos), `${b.nPendientes} anticipo${b.nPendientes === 1 ? '' : 's'}`) : ''}
+        ${b.pasivos < 0.005 ? `<div class="payroll-row q-sub" style="opacity:0.6;"><span>Nada registrado</span><span></span></div>` : ''}
+        ${filaEF('<strong>Total pasivos</strong>', `<strong>${fmtEF(b.pasivos)}</strong>`)}
+      </div>
+      <div class="q-block q-result">
+        <div class="q-block-title">Lo que es tuyo (patrimonio)</div>
+        <div class="payroll-row"><span>Patrimonio</span><span style="color:${b.patrimonio >= 0 ? '#8BC34A' : '#F44336'}">${fmtEF(b.patrimonio)}</span></div>
+        <div class="q-margin">Activos menos pasivos</div>
+      </div>
+      <div class="ef-nota">Efectivo y cuenta salen de Caja de este mes, igual que "Queda en caja". La app no sabe de préstamos, deudas con proveedores ni cuánto ha perdido de valor el equipo.</div>
+    </div>`;
+  const dato = document.getElementById('resDatoBalance');
+  if (dato) dato.textContent = fmtEF(b.patrimonio);
+}
+
+function renderEstadosFinancieros() {
+  renderEstadoResultados();
+  renderBalanceGeneral();
+}
+// Al abrir una de las dos secciones se vuelve a calcular, por si cambió algo en Caja, Pagos o Inventario
+document.addEventListener('toggle', e => {
+  const sec = e.target;
+  if (sec && sec.matches && sec.open && sec.matches('details[data-seccion="res-resultados"], details[data-seccion="res-balance"]')) {
+    try { renderEstadosFinancieros(); } catch (err) { console.error('Estados financieros:', err); }
+  }
+}, true);
 
 // ---------- DESAFÍOS DEL MES ----------
 // Cada desafío: { id, mes: 'AAAA-MM', tipo: 'categoria' | 'servicio', objetivo, meta }
