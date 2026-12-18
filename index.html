@@ -14,6 +14,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Detailing Finances</title>
+<script>
+// La tablet se instala desde ./?app=tablet y queda con su propio nombre: Andrade Studio.
+// Es la misma app; solo cambia el nombre en la pantalla de inicio y arriba.
+var APP_TABLET = /[?&]app=tablet(&|$)/.test(location.search);
+if (APP_TABLET) {
+  document.querySelector('link[rel="manifest"]').href = 'manifest-tablet.webmanifest';
+  document.querySelectorAll('meta[name="apple-mobile-web-app-title"]').forEach(function (m) { m.content = 'Andrade Studio'; });
+  document.title = 'Andrade Studio';
+}
+</script>
 <style>
 * {
   margin: 0;
@@ -2447,7 +2457,7 @@ body.modo-tablet .cli-fila { cursor: default; }
 <div class="header">
   <div class="brand-row">
     <div class="brand-text">
-      <h1>Detailing Finances</h1>
+      <h1 class="nombre-app">Detailing Finances</h1>
       <div class="brand-sub">Andrade Detailing Studio</div>
     </div>
     <label class="mes-pill" aria-label="Cambiar de mes">
@@ -2922,7 +2932,7 @@ body.modo-tablet .cli-fila { cursor: default; }
     <div id="bloqueCerrarSesion" style="display:none; margin-top: 10px;">
       <button class="btn" style="background:#eceef2; color:#333;" onclick="cerrarSesion()">Cerrar sesión</button>
     </div>
-    <div id="masPie" style="text-align:center; font-size:12px; color:#999; padding:14px 0 6px;">Detailing Finances · v2.2 · Andrade Detailing Studio <span id="masPieAnio">2026</span></div>
+    <div id="masPie" style="text-align:center; font-size:12px; color:#999; padding:14px 0 6px;"><span class="nombre-app">Detailing Finances</span> · v2.2 · Andrade Detailing Studio <span id="masPieAnio">2026</span></div>
   </div>
 </div>
 
@@ -2970,7 +2980,7 @@ body.modo-tablet .cli-fila { cursor: default; }
 <div id="pantallaLogin" class="pantalla-login" style="display:none;">
   <div class="login-caja">
     <img src="icon-192.png" alt="" class="login-logo">
-    <div class="login-titulo">Detailing Finances</div>
+    <div class="login-titulo nombre-app">Detailing Finances</div>
     <div class="login-sub">Andrade Detailing Studio</div>
     <div id="loginCargando"><div class="login-texto" id="loginCargandoTexto">Cargando...</div></div>
     <div id="loginEntrar" style="display:none;">
@@ -10056,6 +10066,13 @@ try {
 let usuarioActual = null;
 let rolActual = null;            // 'jefe' | 'equipo' | 'tablet'
 function esTablet() { return rolActual === 'tablet'; }
+// En la tablet la app se llama Andrade Studio (instalada con ./?app=tablet o abierta con la cuenta de la tablet)
+function ponerNombreApp() {
+  const nombre = (APP_TABLET || esTablet()) ? 'Andrade Studio' : 'Detailing Finances';
+  document.querySelectorAll('.nombre-app').forEach(el => { el.textContent = nombre; });
+  document.title = nombre;
+}
+document.addEventListener('DOMContentLoaded', ponerNombreApp);
 function nombreRol(rol) { return rol === 'jefe' ? 'Jefe' : rol === 'tablet' ? 'Tablet' : 'Equipo'; }
 let appIniciada = false;
 let nubeActiva = false;          // true: ya se pasaron los datos y la nube manda
@@ -10693,6 +10710,7 @@ function iniciarConSesion() {
     }
     rolActual = rol;
     document.body.classList.toggle('modo-tablet', esTablet());
+    ponerNombreApp();
     if (rapido) {
       migracionHecha = true;
     } else {

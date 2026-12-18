@@ -1,0 +1,17 @@
+{
+  "name": "Andrade Studio",
+  "short_name": "Andrade Studio",
+  "description": "Ventas e inventario de Andrade Detailing Studio, en la tablet del taller",
+  "id": "./?app=tablet",
+  "start_url": "./?app=tablet",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0a0f18",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
