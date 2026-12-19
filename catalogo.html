@@ -50,6 +50,9 @@
   .gana+.resumen{margin-top:4px;font-size:13px;color:var(--muted)}
   .cat-intro{font-size:14px;color:var(--body);background:var(--card);border-left:3px solid var(--red);padding:8px 12px;margin:4px 0 14px;border-radius:0 8px 8px 0}
   .tiers{margin-top:10px;display:grid;gap:6px}
+  /* Detallados y mantenimientos: un solo precio para los tres tamaños, se dice para cuáles */
+  .vehs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .vehs span{font-size:12px;font-weight:600;color:var(--body);border:1px solid var(--line);background:var(--card);border-radius:999px;padding:2px 10px}
   .tier{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-top:1px dashed var(--line);padding-top:6px}
   /* En la tablet del local: sin Agendar, se agenda ahí mismo con el equipo */
   .tablet .book,.tablet #btnAgendarTop,.tablet .cta{display:none!important}
@@ -191,6 +194,9 @@
   }
   var chev = '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
 
+  // Los detallados y los mantenimientos cerámicos cuestan lo mismo en sedán, pickup y camioneta
+  var VEHICULOS_DETALLADO = ['Sedán', 'Pickup', 'Camioneta'];
+  function esDetallado(g) { return /^(detallado|mantenimiento) (basic|deluxe|premium)$/i.test(String(g.nombre || '').trim()); }
   function tarjeta(g, info, idx) {
     var precios = (g.precios || []).filter(function (p) { return Number(p.precio) > 0; });
     var minimo = precios.length ? Math.min.apply(null, precios.map(function (p) { return Number(p.precio); })) : 0;
@@ -199,6 +205,9 @@
     html += '<div class="top"><div>' + (g.destacado ? '<div class="tag">Recomendado</div>' : '') +
       '<div class="name">' + esc(g.nombre) + '</div>' + (g.tiempo ? '<div class="time">' + esc(g.tiempo) + '</div>' : '') + '</div>' +
       (precios.length ? '<div class="price">' + (variosPrecios ? 'desde ' : '') + dinero(minimo) + '</div>' : '') + '</div>';
+    if (precios.length === 1 && !precios[0].etiqueta && esDetallado(g)) {
+      html += '<div class="vehs" aria-label="Mismo precio para">' + VEHICULOS_DETALLADO.map(function (v) { return '<span>' + v + '</span>'; }).join('') + '</div>';
+    }
     if (g.gana) html += '<p class="gana">' + esc(g.gana) + '</p>';
     // Si hay línea de lo que gana el cliente, no se repite la descripción gris
     if (g.resumen && !g.gana) html += '<p class="resumen">' + esc(g.resumen) + '</p>';
