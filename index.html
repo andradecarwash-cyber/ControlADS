@@ -6968,7 +6968,7 @@ const GANA_CLIENTES_BASE = {
   'Detallado Premium': 'Su carro impecable por dentro y por fuera, y brillando por meses.',
   'Detallado Deluxe': 'Ese gusto de subirse a su carro y sentirlo como nuevo.',
   'Detallado Basic': 'Su carro limpio y presentable en una hora.',
-  'Limpieza de Tapicería': 'Asientos limpios y sin olor, para que su familia viaje cómoda.',
+  'Limpieza de Tapicería': 'Asientos limpios y sin malos olores, para que su familia viaje cómoda.',
   'Desmanchado de Vidrios': 'Ve bien cuando llueve, de día y de noche.',
   'Desmanchado + Cerámico de Vidrios': 'La lluvia resbala del vidrio y maneja viendo claro por 2 años.',
   'Detallado de Motor': 'Un motor que da gusto enseñar, sobre todo si va a vender su carro.',
@@ -6991,7 +6991,8 @@ const TEXTOS_USTED_CLIENTES = {
   "Tu carro impecable por dentro y por fuera, y brillando por meses.": "Su carro impecable por dentro y por fuera, y brillando por meses.",
   "Ese gusto de subirte a tu carro y sentirlo como nuevo.": "Ese gusto de subirse a su carro y sentirlo como nuevo.",
   "Tu carro limpio y presentable en una hora.": "Su carro limpio y presentable en una hora.",
-  "Asientos limpios y sin olor, para que tu familia viaje cómoda.": "Asientos limpios y sin olor, para que su familia viaje cómoda.",
+  "Asientos limpios y sin olor, para que tu familia viaje cómoda.": "Asientos limpios y sin malos olores, para que su familia viaje cómoda.",
+  "Asientos limpios y sin olor, para que su familia viaje cómoda.": "Asientos limpios y sin malos olores, para que su familia viaje cómoda.",
   "Ves bien cuando llueve, de día y de noche.": "Ve bien cuando llueve, de día y de noche.",
   "La lluvia resbala del vidrio y manejás viendo claro por 2 años.": "La lluvia resbala del vidrio y maneja viendo claro por 2 años.",
   "Un motor que da gusto enseñar, sobre todo si vas a vender tu carro.": "Un motor que da gusto enseñar, sobre todo si va a vender su carro.",
@@ -7351,7 +7352,7 @@ async function editarDetalleCliente(i) {
   if (!g) return;
   const r = await modalFormulario(escHTML(g.nombre), [
     { id: 'precios', tipo: 'info', valor: escHTML(precioCortoCliente(g)) + '<br><span style="font-size:12px;color:#999;">El precio se cambia en Ventas › Editar catálogo.</span>' },
-    { id: 'gana', label: 'Lo que gana el cliente (una línea)', valor: escHTML(g.gana), placeholder: 'Ej. Asientos limpios y sin olor, para que su familia viaje cómoda.', sinFoco: true },
+    { id: 'gana', label: 'Lo que gana el cliente (una línea)', valor: escHTML(g.gana), placeholder: 'Ej. Asientos limpios y sin malos olores, para que su familia viaje cómoda.', sinFoco: true },
     { id: 'resumen', label: 'Para quién es (una línea)', valor: escHTML(g.resumen), placeholder: 'Ej. Su lavado de rutina, por dentro y por fuera.', sinFoco: true },
     { id: 'incluye', tipo: 'textarea', label: 'Qué incluye (uno por línea)', valor: g.incluye.join('\n') },
     { id: 'tiempo', label: 'Tiempo', valor: escHTML(g.tiempo), placeholder: 'Ej. 2 horas aprox.' },
