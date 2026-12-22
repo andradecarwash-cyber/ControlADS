@@ -2628,6 +2628,64 @@ input, select, textarea { color: var(--text); }
 .tema-muestra { width: 36px; height: 36px; border-radius: 50%; border: 5px solid; }
 @keyframes dfGrow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .rbar.grow { animation: none; } }
+/* ===== Animaciones suaves (dic 2026): solo transform y opacity; nada si el teléfono pide menos movimiento ===== */
+@media (prefers-reduced-motion: no-preference) {
+  .tab-content { animation: none; }
+  /* Tarjetas que suben al abrir una pestaña, una tras otra */
+  .tab-content.df-entrar > .dashboard > *, .tab-content.df-entrar > .settings-container > *,
+  .tab-content.df-entrar #panelCaja > *, .tab-content.df-entrar .stats-grid > * {
+    animation: dfSubir .5s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .tab-content.df-entrar > .dashboard > *:nth-child(2), .tab-content.df-entrar > .settings-container > *:nth-child(2), .tab-content.df-entrar #panelCaja > *:nth-child(2), .tab-content.df-entrar .stats-grid > *:nth-child(2) { animation-delay: .05s; }
+  .tab-content.df-entrar > .dashboard > *:nth-child(3), .tab-content.df-entrar > .settings-container > *:nth-child(3), .tab-content.df-entrar #panelCaja > *:nth-child(3), .tab-content.df-entrar .stats-grid > *:nth-child(3) { animation-delay: .1s; }
+  .tab-content.df-entrar > .dashboard > *:nth-child(4), .tab-content.df-entrar > .settings-container > *:nth-child(4), .tab-content.df-entrar #panelCaja > *:nth-child(4), .tab-content.df-entrar .stats-grid > *:nth-child(4) { animation-delay: .15s; }
+  .tab-content.df-entrar > .dashboard > *:nth-child(n+5), .tab-content.df-entrar > .settings-container > *:nth-child(n+5) { animation-delay: .2s; }
+  /* Barras que crecen y barras de avance que se llenan */
+  .tab-content.df-entrar .bar { transform-origin: bottom; animation: dfCrecer .7s cubic-bezier(.2,.8,.2,1) both; }
+  .tab-content.df-entrar .bar:nth-child(2n) { animation-delay: .05s; }
+  .tab-content.df-entrar .progress-fill, .tab-content.df-entrar .goal-progress-fill, .tab-content.df-entrar .qhist-fill,
+  .tab-content.df-entrar .nomina-barra-fill, .tab-content.df-entrar .quincena-barra-fill, .tab-content.df-entrar .q-bar-fill {
+    transform-origin: left; animation: dfLlenar .9s cubic-bezier(.2,.8,.2,1) .15s both;
+  }
+  /* Meta de la quincena: los bloques se encienden uno tras otro */
+  .bloques span.on { animation: dfBloque .35s cubic-bezier(.2,.8,.2,1) both; }
+  .bloques span.on:nth-child(2) { animation-delay: .06s; } .bloques span.on:nth-child(3) { animation-delay: .12s; }
+  .bloques span.on:nth-child(4) { animation-delay: .18s; } .bloques span.on:nth-child(5) { animation-delay: .24s; }
+  .bloques span.on:nth-child(6) { animation-delay: .30s; } .bloques span.on:nth-child(7) { animation-delay: .36s; }
+  .bloques span.on:nth-child(8) { animation-delay: .42s; } .bloques span.on:nth-child(9) { animation-delay: .48s; }
+  .bloques span.on:nth-child(10) { animation-delay: .54s; }
+  .bloques.sin-animar span.on { animation: none; }
+  /* Tocar un día: la barra se ilumina y la lista entra deslizándose */
+  .rtrack.sel { position: relative; }
+  .rtrack.sel.df-brillo::after, .semana-dia.df-brillo::after {
+    content: ''; position: absolute; inset: -3px; border-radius: 999px; background: var(--chip-bg);
+    box-shadow: 0 0 0 3px var(--chip-bg); animation: dfBrillo .7s ease-out both; pointer-events: none;
+  }
+  .semana-dia { position: relative; }
+  .semana-dia.df-brillo::after { border-radius: 12px; background: var(--acento-suave); box-shadow: none; }
+  .rtrack.sel.df-brillo .rbar { animation: dfLatido .45s cubic-bezier(.2,.8,.2,1); }
+  .df-deslizar { animation: dfDeslizar .35s cubic-bezier(.2,.8,.2,1) both; }
+  .df-deslizar-izq { animation: dfDeslizarIzq .35s cubic-bezier(.2,.8,.2,1) both; }
+  /* Toque en botones y filas */
+  .btn:active, .gastos-add-btn:active, .modal-btn:active, .caja-tipo-btn:active, .nav-item:active, .tema-btn:active { transform: scale(.97); }
+  .btn, .gastos-add-btn, .modal-btn, .caja-tipo-btn, .nav-item, .tema-btn { transition: transform .12s ease; }
+}
+/* La moneda que viaja (se crea solo si el teléfono permite movimiento) */
+.df-moneda {
+  position: fixed; left: 0; top: 0; z-index: 2000; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 22px; pointer-events: none;
+  box-shadow: 0 8px 20px rgba(0,0,0,.25); will-change: transform, opacity;
+}
+.df-moneda.entra { background: var(--hero); color: var(--hero-ink); border: 3px solid var(--hero-ink); }
+.df-moneda.sale { background: var(--peach); color: var(--peach-ink); border: 3px solid var(--peach-ink); }
+@keyframes dfSubir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes dfCrecer { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes dfLlenar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes dfBloque { from { opacity: 0; transform: scale(.6); } to { opacity: .85; transform: none; } }
+@keyframes dfBrillo { 0% { opacity: 0; transform: scale(.85); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.08); } }
+@keyframes dfLatido { 0% { transform: scaleY(1); } 40% { transform: scaleY(1.08); } 100% { transform: scaleY(1); } }
+@keyframes dfDeslizar { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes dfDeslizarIzq { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
 </style>
 </head>
 <body>
@@ -11096,6 +11154,8 @@ function pintarRitmoResumen(animar) {
   }
   const conVenta = vals.filter(v => v > 0);
   const prom = conVenta.length ? conVenta.reduce((a, b) => a + b, 0) / conVenta.length : 0;
+  if (animar === undefined) animar = (typeof dfAbriendo !== 'undefined' && dfAbriendo === 'resumen') || ritmoSuave.crecio !== clave + '-' + q;
+  ritmoSuave.crecio = clave + '-' + q;
   const ultimo = esMesActual && hoy.getDate() >= inicio && hoy.getDate() <= fin ? hoy.getDate() : fin;
   const sel = ritmoSuave.dia && ritmoSuave.dia >= inicio && ritmoSuave.dia <= fin ? ritmoSuave.dia : ultimo;
   const dSel = datos[sel] || {};
@@ -11165,6 +11225,179 @@ function elegirTema(k) {
   if (typeof generarGraficas === 'function' && appIniciada) { try { generarGraficas(); } catch (e) {} }
 }
 document.addEventListener('DOMContentLoaded', pintarTemasApp);
+
+// ===================================================================================
+// ANIMACIONES SUAVES (dic 2026): solo se ven; no cambian datos ni funciones.
+// Si el teléfono tiene activado "reducir movimiento", no se anima nada.
+// ===================================================================================
+let dfAbriendo = null; // pestaña que se está abriendo en este momento
+const dfMovimiento = () => !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) && !document.hidden;
+
+// Tarjetas que suben (y barras que se llenan) cada vez que se abre una pestaña
+function dfEntrarPestana(tab) {
+  const el = document.getElementById('tab-' + tab);
+  if (!el) return;
+  el.classList.remove('df-entrar');
+  void el.offsetWidth;
+  el.classList.add('df-entrar');
+  clearTimeout(el._dfFin);
+  // Se quita al terminar, para que lo que se vuelva a dibujar después no se anime otra vez
+  el._dfFin = setTimeout(() => el.classList.remove('df-entrar'), 1400);
+}
+
+// Números que cuentan: de lo que se veía antes al número nuevo
+const dfNumAntes = new WeakMap();
+const dfNumEscrito = new WeakMap();
+const DF_NUMEROS = '.stat-value, .soft-big, .caja-queda-valor, .goal-actual, .caja-total-valor, .alert-value';
+function dfLeerNumero(txt) {
+  const m = String(txt).trim().match(/^(-?)\$?(-?)([\d,]+(?:\.(\d+))?)$/);
+  if (!m) return null;
+  const v = parseFloat(m[3].replace(/,/g, ''));
+  return { v: (m[1] || m[2]) ? -v : v, dec: m[4] ? m[4].length : 0, dinero: /\$/.test(txt), coma: /,/.test(txt) };
+}
+function dfFormato(v, f) {
+  const neg = v < 0; const a = Math.abs(v);
+  let s = f.coma ? a.toLocaleString('en-US', { minimumFractionDigits: f.dec, maximumFractionDigits: f.dec }) : a.toFixed(f.dec);
+  return (neg ? '-' : '') + (f.dinero ? '$' : '') + s;
+}
+function dfContarNumeros(raiz, desdeCero) {
+  if (!raiz) return;
+  const mover = dfMovimiento();
+  raiz.querySelectorAll(DF_NUMEROS).forEach(el => {
+    if (el.children.length) return;
+    const final = el.textContent;
+    const f = dfLeerNumero(final);
+    if (!f) return;
+    let desde = dfNumAntes.get(el);
+    if (desde === undefined || desdeCero) desde = 0;
+    dfNumAntes.set(el, f.v);
+    if (!mover || desde === f.v || !el.offsetParent) return;
+    const t0 = performance.now(), dur = 650;
+    dfNumEscrito.set(el, null);
+    const paso = ahora => {
+      // Si la app escribió otra cosa mientras contaba, se deja lo de la app
+      const escrito = dfNumEscrito.get(el);
+      if (escrito !== null && el.textContent !== escrito) return;
+      const p = Math.min(1, (ahora - t0) / dur);
+      const e = 1 - Math.pow(1 - p, 3);
+      const txt = p < 1 ? dfFormato(desde + (f.v - desde) * e, f) : final;
+      el.textContent = txt; dfNumEscrito.set(el, txt);
+      if (p < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  });
+}
+
+// La moneda que viaja: entra a la caja (verde) o sale de la caja (pago)
+function dfMoneda(tipo) {
+  if (!dfMovimiento()) return;
+  const destino = document.querySelector('#tab-caja.active .caja-queda') ||
+    [...document.querySelectorAll('.bottom-nav .nav-item')].find(b => /cambiarTab\('caja'\)/.test(b.getAttribute('onclick') || '') && b.offsetParent);
+  if (!destino) return;
+  const r = destino.getBoundingClientRect();
+  const fin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  const inicio = tipo === 'entra'
+    ? { x: window.innerWidth / 2, y: window.innerHeight * 0.38 }
+    : { x: fin.x, y: fin.y };
+  const hasta = tipo === 'entra' ? fin : { x: window.innerWidth - 40, y: 60 };
+  const m = document.createElement('div');
+  m.className = 'df-moneda ' + tipo;
+  m.textContent = '$';
+  document.body.appendChild(m);
+  if (typeof m.animate !== 'function') { m.remove(); return; }
+  const dx = hasta.x - inicio.x, dy = hasta.y - inicio.y;
+  const anim = m.animate([
+    { transform: `translate(${inicio.x}px, ${inicio.y}px) scale(.4)`, opacity: 0 },
+    { transform: `translate(${inicio.x + dx * 0.15}px, ${inicio.y + dy * 0.15 - 40}px) scale(1.1)`, opacity: 1, offset: 0.25 },
+    { transform: `translate(${inicio.x + dx * 0.7}px, ${inicio.y + dy * 0.7 - 20}px) scale(.9)`, opacity: 1, offset: 0.75 },
+    { transform: `translate(${hasta.x}px, ${hasta.y}px) scale(.5)`, opacity: 0 }
+  ], { duration: 900, easing: 'cubic-bezier(.4,0,.2,1)' });
+  anim.onfinish = () => {
+    m.remove();
+    if (tipo === 'entra' && destino.animate) destino.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.04)' }, { transform: 'scale(1)' }], { duration: 350, easing: 'ease-out' });
+  };
+}
+
+// Tocar un día: la barra se ilumina y la lista entra deslizándose
+function dfBrilloDia(sel, lista, haciaIzq) {
+  if (!dfMovimiento()) return;
+  const b = sel ? document.querySelector(sel) : null;
+  if (b) { b.classList.remove('df-brillo'); void b.offsetWidth; b.classList.add('df-brillo'); }
+  const l = typeof lista === 'string' ? document.querySelector(lista) : lista;
+  if (l) { l.classList.remove('df-deslizar', 'df-deslizar-izq'); void l.offsetWidth; l.classList.add(haciaIzq ? 'df-deslizar-izq' : 'df-deslizar'); }
+}
+
+(function () {
+  // Pestañas
+  const tab0 = cambiarTab;
+  cambiarTab = function (tab) {
+    dfAbriendo = tab;
+    let r;
+    try { r = tab0.apply(this, arguments); } finally { dfAbriendo = null; }
+    const act = document.querySelector('.tab-content.active');
+    const id = act ? act.id.replace('tab-', '') : tab;
+    dfEntrarPestana(id);
+    dfContarNumeros(act, true);
+    return r;
+  };
+  // Números que cambian sin cambiar de pestaña
+  ['actualizarTotales', 'actualizarVistaVentasHoy', 'renderCaja', 'actualizarMetas', 'renderAnticipos'].forEach(n => {
+    const f = window[n];
+    if (typeof f !== 'function') return;
+    window[n] = function () {
+      const r = f.apply(this, arguments);
+      dfContarNumeros(document.querySelector('.tab-content.active'));
+      return r;
+    };
+  });
+  // Moneda al registrar una entrada a caja o un pago (solo cuando la lista crece)
+  let nCaja = null, nPagos = null;
+  const g1 = guardarCaja;
+  guardarCaja = function () {
+    const antes = nCaja; const r = g1.apply(this, arguments); nCaja = caja.length;
+    if (antes !== null && caja.length > antes) setTimeout(() => dfMoneda('entra'), 60);
+    return r;
+  };
+  const g2 = guardarPagos;
+  guardarPagos = function () {
+    const antes = nPagos; const r = g2.apply(this, arguments); nPagos = pagos.length;
+    if (antes !== null && pagos.length > antes) setTimeout(() => dfMoneda('sale'), 60);
+    return r;
+  };
+  const c0 = cargarCaja; cargarCaja = function () { const r = c0.apply(this, arguments); nCaja = caja.length; return r; };
+  const p0 = cargarPagos; cargarPagos = function () { const r = p0.apply(this, arguments); nPagos = pagos.length; return r; };
+  // Resumen: ventas por día
+  const rd0 = ritmoDia;
+  ritmoDia = function (d) {
+    const antes = ritmoSuave.dia;
+    const r = rd0.apply(this, arguments);
+    dfBrilloDia('#ritmoResumen .rtrack.sel', '#ritmoResumen .lista-suave, #ritmoResumen .sec-title + div', antes && d < antes);
+    return r;
+  };
+  // Ventas: la semana se desliza al cambiar de semana
+  const ms0 = moverSemanaVenta;
+  moverSemanaVenta = function (delta) {
+    const antes = semanaVistaInicio && semanaVistaInicio.getTime();
+    const r = ms0.apply(this, arguments);
+    if (semanaVistaInicio && semanaVistaInicio.getTime() !== antes) dfBrilloDia(null, '#semanaDias', delta < 0);
+    return r;
+  };
+  // Ventas: al cambiar de día en la semana
+  const id0 = irADiaVenta;
+  irADiaVenta = function (dia) {
+    const antes = ventaDiaSeleccionado;
+    const r = id0.apply(this, arguments);
+    if (antes !== ventaDiaSeleccionado) dfBrilloDia('.semana-dia.activo', '#listaVentasHoy', antes && ventaDiaSeleccionado < antes);
+    return r;
+  };
+  // La meta de la quincena solo se llena con animación al entrar a Resumen, no cada vez que se dibuja
+  const gq = generarPanelQuincenaActual;
+  generarPanelQuincenaActual = function () {
+    const r = gq.apply(this, arguments);
+    if (dfAbriendo !== 'resumen') document.querySelectorAll('#panelQuincenaActual .bloques').forEach(b => b.classList.add('sin-animar'));
+    return r;
+  };
+})();
 </script>
 
 </body>
