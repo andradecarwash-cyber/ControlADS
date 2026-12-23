@@ -2353,6 +2353,8 @@ button.nomina-pagado { cursor: pointer; }
 .recibo-vista { margin-top: 14px; background: var(--card2); border-radius: 16px; padding: 10px; text-align: center; }
 .recibo-vista img { display: block; width: 100%; max-height: 46vh; object-fit: contain; border-radius: 10px; background: #fff; }
 .recibo-al-vender { margin-top: 6px; }
+.cli-datos-titulo { font-size: 13px; font-weight: 800; color: var(--text); margin: 16px 0 2px; }
+.cli-anio-placa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; }
 .cli-nuevo-aviso { font-size: 12px; font-weight: 700; color: var(--acento); padding: 6px 2px 0; }
 .recibos-resumen { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted2); padding: 4px 4px 10px; }
 .recibo-fila { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 10px 14px; margin-bottom: 8px; color: var(--text); }
@@ -7613,7 +7615,7 @@ function baseReciboVenta(v, ref, dia) {
     fecha: fechaISODelDia(dia),
     cliente: c ? c.nombre : (v.clienteNombre || ''),
     telefono: c ? c.telefono : '',
-    vehiculo: [v.vehiculo, v.notaVehiculo].filter(Boolean).join(' · '),
+    vehiculo: [c && c.vehiculo, v.vehiculo, v.notaVehiculo].filter(Boolean).join(' · '),
     servicio: v.servicio,
     total: precio,
     pagado: precio,
@@ -9995,17 +9997,28 @@ function agregarServicioAnterior(id) {
 // Devuelve el HTML del buscador; montarSelectorCliente() le da vida y devuelve leerSeleccion()
 function htmlSelectorCliente(vehiculoSugerido) {
   return `
-    <div class="modal-field-label">Cliente (opcional)</div>
+    <div class="cli-datos-titulo">Cliente (opcional)</div>
     <div id="selCliElegido" class="cli-elegido" style="display:none;"><span id="selCliNombre"></span><button type="button" id="selCliQuitar" aria-label="Quitar">×</button></div>
-    <input type="text" class="modal-field-input" id="selCliBuscar" placeholder="Nombre, teléfono o placa" autocomplete="off">
+    <div id="selCliNombreBox">
+      <div class="modal-field-label">Nombre</div>
+      <input type="text" class="modal-field-input" id="selCliBuscar" placeholder="Ej. Juan Andrade" autocomplete="off">
+    </div>
     <div id="selCliResultados" class="cli-resultados"></div>
-    <div id="selCliNuevo" style="display:none;">
+    <div id="selCliNuevo">
       <div class="modal-field-label">Teléfono (WhatsApp)</div>
       <input type="tel" inputmode="tel" class="modal-field-input" id="selCliTelefono" placeholder="Ej. 7123 4567">
-      <div class="modal-field-label">Carro</div>
-      <input type="text" class="modal-field-input" id="selCliVehiculo" value="${escHTML(vehiculoSugerido || '')}" placeholder="Ej. Hilux gris">
-      <div class="modal-field-label">Placa</div>
-      <input type="text" class="modal-field-input" id="selCliPlaca" placeholder="Opcional" style="text-transform:uppercase;">
+      <div class="modal-field-label">Vehículo (marca y modelo)</div>
+      <input type="text" class="modal-field-input" id="selCliVehiculo" placeholder="Ej. Nissan Sentra">
+      <div class="cli-anio-placa">
+        <div>
+          <div class="modal-field-label">Año</div>
+          <input type="number" inputmode="numeric" class="modal-field-input" id="selCliAnio" placeholder="Ej. 2019" min="1950" max="2100">
+        </div>
+        <div>
+          <div class="modal-field-label">Placa</div>
+          <input type="text" class="modal-field-input" id="selCliPlaca" placeholder="Ej. P123456" style="text-transform:uppercase;">
+        </div>
+      </div>
     </div>`;
 }
 
@@ -10025,21 +10038,21 @@ function montarSelectorCliente(clienteInicialId) {
     document.getElementById('selCliNombre').textContent = c.nombre + (c.vehiculo ? ' · ' + c.vehiculo : '');
     elegido.style.display = 'flex';
     buscar.style.display = 'none';
+    document.getElementById('selCliNombreBox').style.display = 'none';
     resultados.innerHTML = '';
     nuevo.style.display = 'none';
   };
-  // Si lo escrito no es un cliente guardado, se piden sus datos de una vez y se guarda en Clientes
-  // al confirmar. Si es uno que ya está, se toca en la lista.
+  // Nombre, teléfono, carro y placa siempre a la vista. Si el nombre ya está guardado sale en la
+  // lista para tocarlo; si no, al confirmar se guarda como cliente nuevo en Clientes.
   const dibujar = () => {
     const t = buscar.value.trim();
-    if (!t) { resultados.innerHTML = ''; modoNuevo = false; nuevo.style.display = 'none'; return; }
+    if (!t) { resultados.innerHTML = ''; modoNuevo = false; return; }
     const encontrados = buscarClientes(t).slice(0, 4);
     const exacto = clientes.some(c => normalizarTexto(c.nombre || '') === normalizarTexto(t));
     resultados.innerHTML = encontrados.map(c => `
       <button type="button" class="cli-resultado" data-id="${escHTML(c.id)}">${escHTML(c.nombre || 'Sin nombre')} <small>${escHTML(descripcionCarro(c))}</small></button>
     `).join('') + (exacto ? '' : `<div class="cli-nuevo-aviso">Cliente nuevo: se guarda en Clientes</div>`);
     modoNuevo = !exacto;
-    nuevo.style.display = modoNuevo ? 'block' : 'none';
     resultados.querySelectorAll('.cli-resultado').forEach(b => {
       b.onclick = () => elegir(b.getAttribute('data-id'));
     });
@@ -10049,6 +10062,8 @@ function montarSelectorCliente(clienteInicialId) {
     elegidoId = null;
     elegido.style.display = 'none';
     buscar.style.display = 'block';
+    document.getElementById('selCliNombreBox').style.display = 'block';
+    nuevo.style.display = 'block';
     buscar.value = '';
     buscar.focus();
   };
@@ -10058,22 +10073,31 @@ function montarSelectorCliente(clienteInicialId) {
     if (elegidoId) return { id: elegidoId };
     const nombre = buscar.value.trim();
     if (!nombre) return null;
-    const mismo = clientes.find(c => normalizarTexto(c.nombre || '') === normalizarTexto(nombre));
-    if (mismo && !modoNuevo) return { id: mismo.id };
-    return {
-      nuevo: {
-        nombre,
-        telefono: modoNuevo ? document.getElementById('selCliTelefono').value.trim() : '',
-        vehiculo: modoNuevo ? document.getElementById('selCliVehiculo').value.trim() : '',
-        placa: modoNuevo ? document.getElementById('selCliPlaca').value.trim() : ''
-      }
+    const anio = document.getElementById('selCliAnio').value.trim();
+    const datosEscritos = {
+      telefono: document.getElementById('selCliTelefono').value.trim(),
+      vehiculo: [document.getElementById('selCliVehiculo').value.trim(), anio].filter(Boolean).join(' '),
+      placa: document.getElementById('selCliPlaca').value.trim()
     };
+    // Mismo nombre que un cliente guardado: se usa ese y se le completan los datos que le falten
+    const mismo = clientes.find(c => normalizarTexto(c.nombre || '') === normalizarTexto(nombre));
+    if (mismo) return { id: mismo.id, completar: datosEscritos };
+    return { nuevo: Object.assign({ nombre }, datosEscritos) };
   };
 }
 
 function clienteDesdeSeleccion(sel) {
   if (!sel) return null;
-  if (sel.id) return getCliente(sel.id);
+  if (sel.id) {
+    const c = getCliente(sel.id);
+    // Solo llena lo que el cliente guardado no tenía; no cambia lo que ya estaba
+    if (c && sel.completar) {
+      if (!c.telefono && sel.completar.telefono) c.telefono = sel.completar.telefono;
+      if (!c.vehiculo && sel.completar.vehiculo) c.vehiculo = sel.completar.vehiculo;
+      if (!c.placa && sel.completar.placa) c.placa = sel.completar.placa.toUpperCase();
+    }
+    return c;
+  }
   if (sel.nuevo && sel.nuevo.nombre) return crearCliente(sel.nuevo);
   return null;
 }
