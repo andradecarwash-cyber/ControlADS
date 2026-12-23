@@ -2350,6 +2350,10 @@ button.nomina-pagado { cursor: pointer; }
 .recibos-anticipo { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
 .recibos-anticipo .cli-link-venta { color: inherit; text-decoration: underline; }
 .recibo-texto { white-space: pre-wrap; font-size: 12.5px; }
+.recibo-vista { margin-top: 14px; background: var(--card2); border-radius: 16px; padding: 10px; text-align: center; }
+.recibo-vista img { display: block; width: 100%; max-height: 46vh; object-fit: contain; border-radius: 10px; background: #fff; }
+.recibo-al-vender { margin-top: 6px; }
+.cli-nuevo-aviso { font-size: 12px; font-weight: 700; color: var(--acento); padding: 6px 2px 0; }
 .recibos-resumen { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted2); padding: 4px 4px 10px; }
 .recibo-fila { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 10px 14px; margin-bottom: 8px; color: var(--text); }
 .recibo-num { font-size: 11px; font-weight: 700; color: var(--muted2); font-variant-numeric: tabular-nums; }
@@ -7205,7 +7209,7 @@ function abrirRecibo(base) {
 
   _modalRender(`
     <div class="modal-title">${TITULOS_RECIBO[d.tipo]} N.º ${numeroReciboTexto(numeroMostrar)}</div>
-    <div class="modal-msg">${previo ? 'Este recibo ya se envió. Puede mandarlo otra vez con el mismo número.' : 'Se abre WhatsApp con el recibo y usted lo envía desde ahí.'}</div>
+    <div class="modal-msg">${previo ? 'Este recibo ya se envió. Puede mandarlo otra vez con el mismo número.' : 'Revise los datos y mándelo al cliente por WhatsApp.'}</div>
     <div class="modal-field-label">Cliente</div>
     <input type="text" class="modal-field-input" id="recCliente" value="${escHTML(d.cliente || '')}" placeholder="Nombre del cliente" autocomplete="off">
     <div class="modal-field-label">WhatsApp del cliente</div>
@@ -7218,14 +7222,37 @@ function abrirRecibo(base) {
     <div class="modal-field-label">Monto pagado</div>
     <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="recPagado" value="${(parseFloat(d.pagado) || 0).toFixed(2)}">
     ` : ''}
-    <div class="es-texto recibo-texto" id="recTexto"></div>
+    <div class="recibo-vista" id="recVista"><img id="recImg" alt="Vista del recibo"></div>
+    <div class="es-texto recibo-texto" id="recTexto" style="display:none;"></div>
     <div class="modal-actions">
       <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Cerrar</button>
-      <button class="modal-btn modal-btn-cancel" id="recCopiar">Copiar</button>
-      <button class="modal-btn modal-btn-primary" id="recWhatsApp" style="background:#25D366;">WhatsApp</button>
+      <button class="modal-btn modal-btn-cancel" id="recSoloTexto">Solo texto</button>
+      <button class="modal-btn modal-btn-primary" id="recImagen" style="background:#25D366;">Enviar imagen</button>
     </div>
   `);
   document.getElementById('modalBox').classList.add('modal-largo');
+
+  let listo = null;        // { clave, blob } de la última imagen dibujada
+  let urlVista = null;
+  let turno = 0;
+  let espera = null;
+  const conNumero = n => Object.assign({}, d, { numero: n });
+  const sinImagen = () => {
+    document.getElementById('recVista').style.display = 'none';
+    document.getElementById('recTexto').style.display = '';
+  };
+  const dibujarVista = async () => {
+    const datosVista = conNumero(numeroMostrar);
+    const clave = jsonEstable(datosVista);
+    const mio = ++turno;
+    const blob = await blobRecibo(datosVista);
+    if (mio !== turno || !document.getElementById('recImg')) return;
+    if (!blob) { sinImagen(); return; }
+    listo = { clave, blob };
+    if (urlVista) URL.revokeObjectURL(urlVista);
+    urlVista = URL.createObjectURL(blob);
+    document.getElementById('recImg').src = urlVista;
+  };
 
   const leer = () => {
     d.cliente = document.getElementById('recCliente').value.trim();
@@ -7237,7 +7264,9 @@ function abrirRecibo(base) {
   };
   const pintar = () => {
     leer();
-    document.getElementById('recTexto').textContent = textoRecibo(Object.assign({}, d, { numero: numeroMostrar }));
+    document.getElementById('recTexto').textContent = textoRecibo(conNumero(numeroMostrar));
+    clearTimeout(espera);
+    espera = setTimeout(dibujarVista, 250);
   };
   ['recCliente', 'recPagado'].forEach(id => { const el = document.getElementById(id); if (el) el.oninput = pintar; });
   document.querySelectorAll('#recMetodo [data-metodo]').forEach(b => {
@@ -7247,47 +7276,325 @@ function abrirRecibo(base) {
       pintar();
     };
   });
-  pintar();
+  leer();
+  document.getElementById('recTexto').textContent = textoRecibo(conNumero(numeroMostrar));
+  dibujarVista();
 
-  // Guarda el recibo (y le da número si es nuevo) justo antes de mandarlo
   const registrar = () => {
     leer();
     if (d.editable && !(d.pagado > 0)) { mostrarToast('Ingrese el monto pagado', 'error'); return null; }
-    let r = reciboDe(d.tipo, d.ref);
-    if (!r) {
-      r = { id: 'rec_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), numero: siguienteNumeroRecibo(), tipo: d.tipo, ref: String(d.ref), creado: new Date().toISOString() };
-      if (correoActual()) r.por = correoActual();
-      recibos.push(r);
+    return registrarRecibo(d);
+  };
+  const abrirTextoWhatsApp = texto => { cerrarModal(); abrirTextoReciboWhatsApp(d.telefono, texto); };
+
+  document.getElementById('modalBtnCancelar').onclick = () => { clearTimeout(espera); turno++; cerrarModal(); };
+  document.getElementById('recSoloTexto').onclick = () => {
+    const hecho = registrar();
+    if (hecho) abrirTextoWhatsApp(hecho.texto);
+  };
+  const btnImagen = document.getElementById('recImagen');
+  btnImagen.onclick = async () => {
+    const hecho = registrar();
+    if (!hecho) return;
+    const finales = conNumero(hecho.numero);
+    let blob = listo && listo.clave === jsonEstable(finales) ? listo.blob : null;
+    if (!blob) {
+      btnImagen.disabled = true;
+      blob = await blobRecibo(finales);
+      btnImagen.disabled = false;
     }
-    Object.assign(r, {
-      fecha: d.fecha || hoyISO(), cliente: d.cliente || '', telefono: d.telefono || '',
-      servicio: d.servicio || '', monto: parseFloat(d.pagado) || 0, metodo: d.metodo || ''
+    if (!blob) { abrirTextoWhatsApp(hecho.texto); return; }
+    const resultado = await compartirImagenRecibo(blob, hecho.numero);
+    if (resultado === 'compartido') { cerrarModal(); mostrarToast(`Recibo N.º ${numeroReciboTexto(hecho.numero)} enviado`); }
+    else if (resultado === 'descargado') { cerrarModal(); mostrarToast('Imagen guardada en el teléfono. Adjúntela en el chat del cliente.'); }
+    else if (resultado === 'error') abrirTextoWhatsApp(hecho.texto);
+  };
+}
+
+// ---------- RECIBO COMO IMAGEN (comprobante) ----------
+// Se dibuja en un canvas con la marca y se comparte como foto (WhatsApp la manda como imagen).
+// Si el teléfono no deja compartir archivos, se descarga la imagen; el texto queda de respaldo.
+const RECIBO_COLOR = {
+  papel: '#FFFFFF', tinta: '#16211C', gris: '#646D68', claro: '#8A928D', linea: '#E7E5DD',
+  suave: '#F4F3EE', rojo: '#E5252A', verde: '#1E3A2C', verdeSuave: '#E6EFDD'
+};
+const FUENTE_RECIBO = '"Plus Jakarta Sans", -apple-system, "Segoe UI", Roboto, sans-serif';
+let _logoRecibo = null;
+function cargarLogoRecibo() {
+  if (!_logoRecibo) {
+    _logoRecibo = new Promise(res => {
+      const img = new Image();
+      // Si el logo no llega en 2.5 s, el recibo sale sin logo y se vuelve a intentar la próxima vez
+      const plazo = setTimeout(() => { _logoRecibo = null; res(null); }, 2500);
+      img.onload = () => { clearTimeout(plazo); res(img); };
+      img.onerror = () => { clearTimeout(plazo); _logoRecibo = null; res(null); };
+      img.src = 'icon-512.png';
     });
-    guardarRecibos();
-    renderRecibos();
-    if (typeof renderListaVentasHoy === 'function') renderListaVentasHoy();
-    renderAnticipos();
-    return textoRecibo(Object.assign({}, d, { numero: r.numero }));
+  }
+  return _logoRecibo;
+}
+async function prepararDibujoRecibo() {
+  try {
+    if (document.fonts && document.fonts.load) {
+      await Promise.all(['800 60px', '700 36px', '500 30px'].map(f => document.fonts.load(`${f} "Plus Jakarta Sans"`)));
+    }
+  } catch (e) { /* sin la letra de la app se usa la del sistema */ }
+  return cargarLogoRecibo();
+}
+
+function lineasRecibo(ctx, texto, ancho) {
+  const palabras = String(texto || '').split(/\s+/).filter(Boolean);
+  const lineas = [];
+  let actual = '';
+  palabras.forEach(p => {
+    const prueba = actual ? actual + ' ' + p : p;
+    if (ctx.measureText(prueba).width > ancho && actual) { lineas.push(actual); actual = p; }
+    else actual = prueba;
+  });
+  if (actual) lineas.push(actual);
+  return lineas.length ? lineas : [''];
+}
+function rectRedondo(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// Dibuja el comprobante. crearCanvas(w, h) devuelve un canvas; logo puede ser null.
+function dibujarRecibo(d, logo, crearCanvas) {
+  const C = RECIBO_COLOR, W = 1080, P = 72, ANCHO = W - P * 2;
+  const tela = crearCanvas(W, 2600);
+  const ctx = tela.getContext('2d');
+  const f = (peso, tam) => { ctx.font = `${peso} ${tam}px ${FUENTE_RECIBO}`; };
+  ctx.fillStyle = C.papel;
+  ctx.fillRect(0, 0, W, 2600);
+  ctx.textBaseline = 'alphabetic';
+  const info = typeof infoClientes === 'function' ? infoClientes() : INFO_CLIENTES_BASE;
+
+  // Encabezado: logo y nombre del negocio
+  let y = 70;
+  if (logo) ctx.drawImage(logo, P - 6, y - 6, 132, 132);
+  const xNombre = logo ? P + 150 : P;
+  ctx.fillStyle = C.tinta; f(800, 46);
+  ctx.textAlign = 'left';
+  ctx.fillText('Andrade Detailing Studio', xNombre, y + 62);
+  ctx.fillStyle = C.gris; f(500, 29);
+  ctx.fillText('Ciudad Barrios, San Miguel', xNombre, y + 106);
+  y += 170;
+  ctx.fillStyle = C.rojo;
+  ctx.fillRect(P, y, ANCHO, 6);
+
+  // Título, número y fecha
+  y += 104;
+  ctx.fillStyle = C.tinta; f(800, 62);
+  ctx.fillText(TITULOS_RECIBO[d.tipo] || 'Recibo', P, y);
+  ctx.textAlign = 'right'; ctx.fillStyle = C.rojo; f(800, 50);
+  ctx.fillText('N.º ' + numeroReciboTexto(d.numero || 0), W - P, y);
+  ctx.textAlign = 'left'; ctx.fillStyle = C.gris; f(500, 32);
+  y += 54;
+  ctx.fillText(fechaLargaRecibo(d.fecha), P, y);
+
+  // Datos del cliente y del servicio
+  const datos = [
+    ['Cliente', d.cliente], ['Vehículo', d.vehiculo], ['Servicio', d.servicio],
+    ['Fecha de la cita', d.tipo === 'anticipo' && d.fechaCita ? fechaLargaRecibo(d.fechaCita) : '']
+  ].filter(x => x[1]);
+  y += 44;
+  if (datos.length) {
+    f(700, 34);
+    const anchoValor = ANCHO - 48 - 280;
+    const filas = datos.map(([k, v]) => ({ k, lineas: lineasRecibo(ctx, v, anchoValor) }));
+    const alto = filas.reduce((s, r) => s + 36 + r.lineas.length * 44, 0) + 40;
+    ctx.fillStyle = C.suave; rectRedondo(ctx, P, y, ANCHO, alto, 30); ctx.fill();
+    let yy = y + 30;
+    filas.forEach(r => {
+      yy += 44;
+      ctx.fillStyle = C.gris; f(500, 29); ctx.textAlign = 'left';
+      ctx.fillText(r.k, P + 28, yy);
+      ctx.fillStyle = C.tinta; f(700, 34); ctx.textAlign = 'right';
+      r.lineas.forEach((l, i) => ctx.fillText(l, W - P - 28, yy + i * 44));
+      yy += (r.lineas.length - 1) * 44 + 36;
+    });
+    ctx.textAlign = 'left';
+    y += alto + 30;
+  }
+
+  // Montos
+  const metodo = METODOS_RECIBO[d.metodo] || '';
+  const fila = (k, v, fuerte) => {
+    y += 58;
+    ctx.fillStyle = fuerte ? C.tinta : C.gris; f(fuerte ? 700 : 500, fuerte ? 34 : 31); ctx.textAlign = 'left';
+    ctx.fillText(k, P + 4, y);
+    ctx.fillStyle = C.tinta; f(700, fuerte ? 36 : 33); ctx.textAlign = 'right';
+    ctx.fillText(v, W - P - 4, y);
+    ctx.textAlign = 'left';
+  };
+  const separador = () => {
+    y += 30;
+    ctx.strokeStyle = C.linea; ctx.lineWidth = 3; ctx.setLineDash([14, 12]);
+    ctx.beginPath(); ctx.moveTo(P, y); ctx.lineTo(W - P, y); ctx.stroke(); ctx.setLineDash([]);
+  };
+  const destacado = (k, v, sello) => {
+    y += 34;
+    const alto = 150;
+    ctx.fillStyle = C.verdeSuave; rectRedondo(ctx, P, y, ANCHO, alto, 30); ctx.fill();
+    ctx.fillStyle = C.verde; f(600, 30); ctx.fillText(k, P + 32, y + 56);
+    f(800, 64); ctx.fillText(v, P + 32, y + 124);
+    if (sello) {
+      ctx.save();
+      ctx.translate(W - P - 150, y + alto / 2);
+      ctx.rotate(-0.16);
+      f(800, 40);
+      const w = ctx.measureText(sello).width + 52;
+      ctx.strokeStyle = C.rojo; ctx.lineWidth = 6;
+      rectRedondo(ctx, -w / 2, -38, w, 76, 16); ctx.stroke();
+      ctx.fillStyle = C.rojo; ctx.textAlign = 'center';
+      ctx.fillText(sello, 0, 14);
+      ctx.restore();
+      ctx.textAlign = 'left';
+    }
+    y += alto;
   };
 
-  document.getElementById('modalBtnCancelar').onclick = cerrarModal;
-  document.getElementById('recCopiar').onclick = () => {
-    const texto = registrar();
-    if (!texto) return;
-    const fallo = () => modalTextoLargo('Recibo', 'Cópielo y mándelo al cliente.', { soloLectura: true, valor: texto });
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(texto).then(() => { cerrarModal(); mostrarToast('Recibo copiado'); }).catch(fallo);
-    } else fallo();
-  };
-  document.getElementById('recWhatsApp').onclick = () => {
-    const texto = registrar();
-    if (!texto) return;
-    const numero = numeroWhatsApp(d.telefono);
-    const url = numero ? `https://wa.me/${numero}?text=${encodeURIComponent(texto)}` : 'https://wa.me/?text=' + encodeURIComponent(texto);
-    cerrarModal();
-    const ventana = window.open(url, '_blank');
-    if (!ventana) window.location.href = url;
-  };
+  const total = parseFloat(d.total) || 0, pagado = parseFloat(d.pagado) || 0;
+  if (d.tipo === 'anticipo') {
+    fila('Total del servicio', dineroRecibo(total));
+    if (metodo) fila('Forma de pago', metodo);
+    destacado('Anticipo recibido', dineroRecibo(pagado), 'ANTICIPO');
+    y += 10;
+    fila('Saldo pendiente', dineroRecibo(d.pendiente), true);
+    // Regla del anticipo
+    y += 40;
+    f(500, 29);
+    const reglas = lineasRecibo(ctx, REGLA_ANTICIPO_RECIBO, ANCHO - 64);
+    const alto = reglas.length * 42 + 44;
+    ctx.strokeStyle = C.linea; ctx.lineWidth = 3; rectRedondo(ctx, P, y, ANCHO, alto, 26); ctx.stroke();
+    ctx.fillStyle = C.gris;
+    reglas.forEach((l, i) => ctx.fillText(l, P + 32, y + 56 + i * 42));
+    y += alto;
+  } else if (d.tipo === 'saldo') {
+    fila('Total del servicio', dineroRecibo(total));
+    fila(`Anticipo pagado antes${d.numeroAnticipo ? ' (N.º ' + numeroReciboTexto(d.numeroAnticipo) + ')' : ''}`, dineroRecibo(d.anticipo));
+    if (metodo) fila('Forma de pago', metodo);
+    destacado('Pagado hoy', dineroRecibo(pagado), 'PAGADO');
+    y += 10;
+    fila('Saldo pendiente', dineroRecibo(0), true);
+  } else {
+    const falta = Math.max(0, total - pagado);
+    fila('Total', dineroRecibo(total));
+    if (metodo) fila('Forma de pago', metodo);
+    destacado('Pagado', dineroRecibo(pagado), falta > 0.004 ? '' : 'PAGADO');
+    if (falta > 0.004) { y += 10; fila('Saldo pendiente', dineroRecibo(falta), true); }
+  }
+
+  // Pie
+  separador();
+  y += 76;
+  ctx.textAlign = 'center'; ctx.fillStyle = C.tinta; f(700, 38);
+  ctx.fillText('¡Gracias por su preferencia!', W / 2, y);
+  const contacto = [info.whatsapp ? 'WhatsApp ' + info.whatsapp : '', info.web || ''].filter(Boolean).join('  ·  ');
+  if (contacto) { y += 50; ctx.fillStyle = C.gris; f(500, 27); ctx.fillText(contacto, W / 2, y); }
+  ctx.textAlign = 'left';
+  y += 64;
+  ctx.fillStyle = C.rojo; ctx.fillRect(0, y, W, 14);
+  y += 14;
+
+  // Recortar al alto usado
+  const fin = crearCanvas(W, y);
+  fin.getContext('2d').drawImage(tela, 0, 0);
+  return fin;
+}
+
+function canvasNavegador(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+// Devuelve un Blob PNG del recibo, o null si el teléfono no puede dibujarlo
+async function blobRecibo(d) {
+  try {
+    const logo = await prepararDibujoRecibo();
+    const c = dibujarRecibo(d, logo, canvasNavegador);
+    if (!c || !c.toBlob) return null;
+    return await new Promise(res => c.toBlob(b => res(b), 'image/png'));
+  } catch (e) {
+    console.error('No se pudo dibujar el recibo:', e);
+    return null;
+  }
+}
+
+// Comparte la imagen (Android/iPhone abren la lista de apps, se elige WhatsApp y el chat).
+// Si no se puede, se descarga la imagen.
+async function compartirImagenRecibo(blob, numero) {
+  const nombre = `recibo-${numeroReciboTexto(numero)}.png`;
+  let archivo = null;
+  try { archivo = new File([blob], nombre, { type: 'image/png' }); } catch (e) { archivo = null; }
+  if (archivo && navigator.canShare && navigator.share) {
+    let puede = false;
+    try { puede = navigator.canShare({ files: [archivo] }); } catch (e) { puede = false; }
+    if (puede) {
+      try {
+        await navigator.share({ files: [archivo], title: `Recibo N.º ${numeroReciboTexto(numero)}` });
+        return 'compartido';
+      } catch (e) {
+        if (e && e.name === 'AbortError') return 'cancelado';
+      }
+    }
+  }
+  try {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return 'descargado';
+  } catch (e) {
+    return 'error';
+  }
+}
+
+// Guarda el recibo (y le da número si es nuevo) justo antes de mandarlo
+function registrarRecibo(d) {
+  let r = reciboDe(d.tipo, d.ref);
+  if (!r) {
+    r = { id: 'rec_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), numero: siguienteNumeroRecibo(), tipo: d.tipo, ref: String(d.ref), creado: new Date().toISOString() };
+    if (correoActual()) r.por = correoActual();
+    recibos.push(r);
+  }
+  Object.assign(r, {
+    fecha: d.fecha || hoyISO(), cliente: d.cliente || '', telefono: d.telefono || '',
+    servicio: d.servicio || '', monto: parseFloat(d.pagado) || 0, metodo: d.metodo || ''
+  });
+  guardarRecibos();
+  renderRecibos();
+  if (typeof renderListaVentasHoy === 'function') renderListaVentasHoy();
+  renderAnticipos();
+  return { numero: r.numero, texto: textoRecibo(Object.assign({}, d, { numero: r.numero })) };
+}
+
+// Abre WhatsApp con el recibo en texto, en el chat del cliente si hay número
+function abrirTextoReciboWhatsApp(telefono, texto) {
+  const numero = numeroWhatsApp(telefono);
+  const url = numero ? `https://wa.me/${numero}?text=${encodeURIComponent(texto)}` : 'https://wa.me/?text=' + encodeURIComponent(texto);
+  const ventana = window.open(url, '_blank');
+  if (!ventana) window.location.href = url;
+}
+
+// Recibo que sale al confirmar la venta, con lo que se eligió en "Detalle de la venta".
+// Imagen: abre la lista para compartir (WhatsApp). Texto: abre el chat del cliente.
+async function enviarReciboAlVender(base, formato) {
+  if (esTablet()) return;
+  const hecho = registrarRecibo(base);
+  const num = numeroReciboTexto(hecho.numero);
+  if (formato === 'texto') { abrirTextoReciboWhatsApp(base.telefono, hecho.texto); return; }
+  const blob = await blobRecibo(Object.assign({}, base, { numero: hecho.numero }));
+  if (!blob) { abrirTextoReciboWhatsApp(base.telefono, hecho.texto); return; }
+  const resultado = await compartirImagenRecibo(blob, hecho.numero);
+  if (resultado === 'compartido') mostrarToast(`Recibo N.º ${num} listo`);
+  else if (resultado === 'descargado') mostrarToast('Imagen guardada en el teléfono. Adjúntela en el chat del cliente.');
+  else if (resultado === 'cancelado') mostrarToast(`No se mandó. Está en la venta como Recibo N.º ${num}.`);
+  else abrirTextoReciboWhatsApp(base.telefono, hecho.texto);
 }
 
 // Recibo de una venta del día abierto en Ventas
@@ -7295,11 +7602,14 @@ function reciboDeVenta(idx) {
   const dia = ventaDiaSeleccionado;
   const v = (datos[dia] && datos[dia].ventasDetalle || [])[idx];
   if (!v) return;
+  abrirRecibo(baseReciboVenta(v, refReciboVenta(v, dia, idx), dia));
+}
+function baseReciboVenta(v, ref, dia) {
   const c = v.clienteId ? getCliente(v.clienteId) : null;
   const precio = parseFloat(v.precio) || 0;
-  abrirRecibo({
+  return {
     tipo: 'venta',
-    ref: refReciboVenta(v, dia, idx),
+    ref,
     fecha: fechaISODelDia(dia),
     cliente: c ? c.nombre : (v.clienteNombre || ''),
     telefono: c ? c.telefono : '',
@@ -7309,7 +7619,7 @@ function reciboDeVenta(idx) {
     pagado: precio,
     metodo: 'efectivo',
     editable: true
-  });
+  };
 }
 function refReciboVenta(v, dia, idx) {
   return idDeVenta(v) || `venta_${yearActual}_${mesActual}_${dia}_${idx}_${normalizarTexto(v.servicio || '')}`;
@@ -8915,6 +9225,13 @@ async function confirmarVenta(vehiculoId, vehiculoNombreImplicito) {
   }
 
   if (datos[dia]) datos[dia].abierto = true;
+
+  // Recibo al momento de vender, si se marcó "Mandar recibo al cliente"
+  if (detalle && detalle.recibo && !esTablet()) {
+    const base = baseReciboVenta(nuevaVenta, ventaId, dia);
+    base.metodo = detalle.metodo || 'efectivo';
+    enviarReciboAlVender(base, detalle.formato);
+  }
 }
 
 function recalcularVentasDesdeDetalle(dia) {
@@ -9711,32 +10028,23 @@ function montarSelectorCliente(clienteInicialId) {
     resultados.innerHTML = '';
     nuevo.style.display = 'none';
   };
+  // Si lo escrito no es un cliente guardado, se piden sus datos de una vez y se guarda en Clientes
+  // al confirmar. Si es uno que ya está, se toca en la lista.
   const dibujar = () => {
     const t = buscar.value.trim();
-    if (modoNuevo) { resultados.innerHTML = ''; return; }
-    if (!t) { resultados.innerHTML = ''; return; }
+    if (!t) { resultados.innerHTML = ''; modoNuevo = false; nuevo.style.display = 'none'; return; }
     const encontrados = buscarClientes(t).slice(0, 4);
     const exacto = clientes.some(c => normalizarTexto(c.nombre || '') === normalizarTexto(t));
     resultados.innerHTML = encontrados.map(c => `
       <button type="button" class="cli-resultado" data-id="${escHTML(c.id)}">${escHTML(c.nombre || 'Sin nombre')} <small>${escHTML(descripcionCarro(c))}</small></button>
-    `).join('') + (exacto ? '' : `<button type="button" class="cli-resultado nuevo" data-nuevo="1">+ Nuevo cliente: ${escHTML(t)}</button>`);
+    `).join('') + (exacto ? '' : `<div class="cli-nuevo-aviso">Cliente nuevo: se guarda en Clientes</div>`);
+    modoNuevo = !exacto;
+    nuevo.style.display = modoNuevo ? 'block' : 'none';
     resultados.querySelectorAll('.cli-resultado').forEach(b => {
-      b.onclick = () => {
-        if (b.getAttribute('data-nuevo')) {
-          modoNuevo = true;
-          resultados.innerHTML = '';
-          nuevo.style.display = 'block';
-          document.getElementById('selCliTelefono').focus();
-        } else {
-          elegir(b.getAttribute('data-id'));
-        }
-      };
+      b.onclick = () => elegir(b.getAttribute('data-id'));
     });
   };
-  buscar.addEventListener('input', () => {
-    if (modoNuevo && !buscar.value.trim()) { modoNuevo = false; nuevo.style.display = 'none'; }
-    dibujar();
-  });
+  buscar.addEventListener('input', dibujar);
   document.getElementById('selCliQuitar').onclick = () => {
     elegidoId = null;
     elegido.style.display = 'none';
@@ -9772,6 +10080,53 @@ function clienteDesdeSeleccion(sel) {
 
 // Paso de detalle al registrar una venta: detalle del vehículo + cliente (los dos opcionales).
 // Devuelve { nota, cliente } o null si tocan "Omitir" (la venta se registra igual, sin detalle).
+// Opciones del recibo dentro de "Detalle de la venta": mandar o no, con qué pagó y si va en imagen o texto.
+// Lo de mandar y el formato se recuerdan en este teléfono.
+function htmlOpcionesReciboVenta() {
+  const marcado = localStorage.getItem('df_recibo_al_vender') === '1';
+  const formato = localStorage.getItem('df_recibo_formato') === 'texto' ? 'texto' : 'imagen';
+  return `
+    <label class="modal-check recibo-al-vender"><input type="checkbox" id="ventaConRecibo"${marcado ? ' checked' : ''}> Mandar recibo al cliente</label>
+    <div id="ventaReciboOpc"${marcado ? '' : ' style="display:none;"'}>
+      <div class="modal-field-label">Pagó con</div>
+      <div class="caja-tipo-toggle" style="grid-template-columns: repeat(3, 1fr);" id="ventaMetodo">
+        ${Object.entries(METODOS_RECIBO).map(([k, t]) => `<button type="button" class="caja-tipo-btn${k === 'efectivo' ? ' activo' : ''}" data-metodo="${k}">${t}</button>`).join('')}
+      </div>
+      <div class="modal-field-label">Recibo en</div>
+      <div class="caja-tipo-toggle" id="ventaFormato">
+        <button type="button" class="caja-tipo-btn${formato === 'imagen' ? ' activo' : ''}" data-formato="imagen">Imagen</button>
+        <button type="button" class="caja-tipo-btn${formato === 'texto' ? ' activo' : ''}" data-formato="texto">Texto</button>
+      </div>
+    </div>`;
+}
+function montarOpcionesReciboVenta() {
+  const casilla = document.getElementById('ventaConRecibo');
+  const opc = document.getElementById('ventaReciboOpc');
+  const btn = document.getElementById('modalBtnConfirmar');
+  let metodo = 'efectivo';
+  let formato = localStorage.getItem('df_recibo_formato') === 'texto' ? 'texto' : 'imagen';
+  const pintar = () => {
+    opc.style.display = casilla.checked ? '' : 'none';
+    if (btn) btn.textContent = casilla.checked ? 'Confirmar y enviar' : 'Confirmar venta';
+  };
+  casilla.onchange = pintar;
+  document.querySelectorAll('#ventaMetodo [data-metodo]').forEach(b => {
+    b.onclick = () => { metodo = b.dataset.metodo; document.querySelectorAll('#ventaMetodo [data-metodo]').forEach(x => x.classList.toggle('activo', x === b)); };
+  });
+  document.querySelectorAll('#ventaFormato [data-formato]').forEach(b => {
+    b.onclick = () => { formato = b.dataset.formato; document.querySelectorAll('#ventaFormato [data-formato]').forEach(x => x.classList.toggle('activo', x === b)); };
+  });
+  pintar();
+  return () => {
+    const recibo = !!casilla.checked;
+    try {
+      localStorage.setItem('df_recibo_al_vender', recibo ? '1' : '0');
+      if (recibo) localStorage.setItem('df_recibo_formato', formato);
+    } catch (e) {}
+    return { recibo, metodo, formato };
+  };
+}
+
 function modalDetalleVenta(nombreVehiculo) {
   return new Promise(resolve => {
     _modalRender(`
@@ -9779,6 +10134,7 @@ function modalDetalleVenta(nombreVehiculo) {
       <div class="modal-field-label">Detalle del vehículo (opcional)</div>
       <input type="text" class="modal-field-input" id="ventaNotaVehiculo" placeholder='Ej. "2 filas", "doble cabina"'>
       ${esTablet() ? '' : htmlSelectorCliente(nombreVehiculo)}
+      ${esTablet() ? '' : htmlOpcionesReciboVenta()}
       <div class="modal-actions">
         <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Omitir</button>
         <button class="modal-btn modal-btn-primary" id="modalBtnConfirmar">Confirmar venta</button>
@@ -9786,13 +10142,15 @@ function modalDetalleVenta(nombreVehiculo) {
     `);
     document.getElementById('modalBox').classList.add('modal-largo');
     const leerSeleccion = esTablet() ? (() => null) : montarSelectorCliente(null);
+    const leerRecibo = esTablet() ? (() => ({ recibo: false })) : montarOpcionesReciboVenta();
     document.getElementById('ventaNotaVehiculo').focus();
     document.getElementById('modalBtnCancelar').onclick = () => { cerrarModal(); resolve(null); };
     document.getElementById('modalBtnConfirmar').onclick = () => {
       const nota = document.getElementById('ventaNotaVehiculo').value;
       const cliente = leerSeleccion();
+      const opciones = leerRecibo();
       cerrarModal();
-      resolve({ nota, cliente });
+      resolve(Object.assign({ nota, cliente }, opciones));
     };
   });
 }
