@@ -2346,6 +2346,15 @@ button.nomina-pagado { cursor: pointer; }
 .cc-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cc-botones .btn { margin: 0; }
 .cc-botones .cc-uno { grid-column: 1 / -1; }
+.recibo-sep { font-size: 11px; color: var(--muted2); margin: 0 5px; }
+.recibos-anticipo { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+.recibos-anticipo .cli-link-venta { color: inherit; text-decoration: underline; }
+.recibo-texto { white-space: pre-wrap; font-size: 12.5px; }
+.recibos-resumen { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted2); padding: 4px 4px 10px; }
+.recibo-fila { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 10px 14px; margin-bottom: 8px; color: var(--text); }
+.recibo-num { font-size: 11px; font-weight: 700; color: var(--muted2); font-variant-numeric: tabular-nums; }
+.recibo-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.recibo-info small { font-size: 11px; color: var(--muted2); }
 .es-texto { background: var(--card2); border-radius: 11px; padding: 11px 13px; font-size: 13px; color: var(--text); line-height: 1.45; margin-top: 14px; white-space: pre-line; word-break: break-word; }
 .cc-estado { font-size: 12px; color: var(--muted2); text-align: center; margin: 8px 0 4px; }
 .cc-estado.mal { color: var(--acento); }
@@ -2876,6 +2885,12 @@ input, select, textarea { color: var(--text); }
     </div>
     
     <div id="listaAnticipos" style="padding: 0 0 10px;"></div>
+    </details>
+
+    <details class="mas-seccion mas-libre plegable solo-personal" data-seccion="recibos">
+    <summary class="mas-titulo">Recibos <span class="mas-dato" id="masDatoRecibos"></span></summary>
+    <div class="hint" style="margin-top:0;">Cada recibo que se manda al cliente, con su número. Sirve para revisar lo cobrado en efectivo.</div>
+    <div id="listaRecibos" style="padding: 0 0 10px;"></div>
     </details>
 
   </div>
@@ -4513,6 +4528,7 @@ function exportarDatos() {
     operarios: operarios,
     metas: metas,
     anticipos: anticipos,
+    recibos: recibos,
     caja: caja,
     pagos: pagos,
     clientes: clientes,
@@ -4746,6 +4762,14 @@ async function importarDatos() {
       });
       guardarAnticipos();
       renderAnticipos();
+    }
+
+    // Importar recibos si existen (sin duplicar por id)
+    if (importData.recibos && Array.isArray(importData.recibos)) {
+      const idsRec = new Set(recibos.map(r => r.id));
+      importData.recibos.forEach(r => { if (r && !idsRec.has(r.id)) recibos.push(r); });
+      guardarRecibos();
+      renderRecibos();
     }
 
     // Importar caja si existe (se combina con lo ya registrado, sin duplicar por id)
@@ -6950,9 +6974,10 @@ function agregarAnticipo() {
   }
   
   const montoPendiente = Math.max(0, montoTotal - montoAnticipo);
+  const idNuevo = Date.now();
   
   anticipos.push({
-    id: Date.now(),
+    id: idNuevo,
     cliente,
     telefono,
     servicio,
@@ -6979,6 +7004,8 @@ function agregarAnticipo() {
   if (btnEfectivo) elegirMetodoAnticipoForm(btnEfectivo);
   
   renderAnticipos();
+  // Recibo para el cliente: se abre de una vez (se puede cerrar y mandarlo después)
+  reciboDeAnticipo(idNuevo);
 }
 
 async function marcarCobrado(id) {
@@ -6990,10 +7017,12 @@ async function marcarCobrado(id) {
 
   a.cobradoCon = metodo;
   a.cobradoResto = a.montoPendiente;
+  a.fechaCobrado = hoyISO();
   a.estado = 'completado';
   a.montoPendiente = 0;
   guardarAnticipos();
   renderAnticipos();
+  reciboDeSaldo(a.id);
 }
 
 async function eliminarAnticipo(id) {
@@ -7023,6 +7052,7 @@ function pildoraMetodoAnticipo(a, campo) {
 }
 
 function renderAnticipos() {
+  renderRecibos();
   const lista = document.getElementById('listaAnticipos');
   if (!lista) return;
 
@@ -7063,12 +7093,298 @@ function renderAnticipos() {
       ${a.estado === 'completado' && a.cobradoCon ? `<div class="payroll-row" style="border-color: var(--soft-line);"><span>Resto cobrado ${pildoraMetodoAnticipo(a, 'cobradoCon')}</span><span>$${(parseFloat(a.cobradoResto) || 0).toFixed(2)}</span></div>` : ''}
       <div class="payroll-row total" style="border-color: var(--soft-line);"><span>Pendiente</span><span>$${a.montoPendiente.toFixed(2)}</span></div>
       <div class="payroll-row" style="border-color: var(--soft-line); font-size:11px; opacity:0.8;"><span>${a.fechaServicio ? 'Servicio: ' + a.fechaServicio : 'Registrado: ' + a.fechaAnticipo}</span><span></span></div>
+      <div class="recibos-anticipo solo-personal">
+        ${botonRecibo('anticipo', a.id, `reciboDeAnticipo('${a.id}')`, '+ Recibo del anticipo', 'Recibo del anticipo')}
+        ${a.estado === 'completado' && a.cobradoCon ? botonRecibo('saldo', a.id, `reciboDeSaldo('${a.id}')`, '+ Recibo del pago final', 'Recibo final') : ''}
+      </div>
       <div style="display:flex; gap:8px; margin-top:10px;">
         ${a.estado === 'pendiente' ? `<button class="btn" style="background:var(--card); color:var(--text); margin:0; flex:1; padding:10px; font-size:13px;" onclick="marcarCobrado('${a.id}')">Marcar Cobrado</button>` : ''}
         <button class="btn" style="background:rgba(0,0,0,0.2); color:var(--sobre-acento); margin:0; flex:${a.estado === 'pendiente' ? '0 0 78px' : '1'}; padding:10px; font-size:11px;" onclick="eliminarAnticipo('${a.id}')">Eliminar</button>
       </div>
     </div>
   `).join('');
+}
+
+// ===================================================================================
+// RECIBOS PARA EL CLIENTE (por WhatsApp o Copiar)
+// -----------------------------------------------------------------------------------
+// - Al cobrar un servicio: botón "Recibo" en cada venta de Ventas.
+// - Al recibir un anticipo: se abre solo al guardarlo, y al marcarlo cobrado sale el recibo
+//   del resto. También hay botón "Recibo" en cada anticipo.
+// - Cada recibo lleva un número correlativo (0001, 0002...). Se guarda en una lista aparte
+//   (andrade_recibos y en la nube andrade_datos/recibos): las ventas y los anticipos no cambian.
+// - El número se da al tocar WhatsApp o Copiar. Si se vuelve a abrir, sale el mismo número.
+// - La app no manda nada sola: se abre WhatsApp con el texto y quien cobra lo envía.
+// ===================================================================================
+let recibos = [];
+const REGLA_ANTICIPO_RECIBO = 'El anticipo es parte del pago y no se devuelve. Su cita se puede pasar a otra fecha sin costo una sola vez, avisando con 12 horas de anticipación.';
+const METODOS_RECIBO = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta' };
+const TITULOS_RECIBO = { venta: 'Recibo', anticipo: 'Recibo de anticipo', saldo: 'Recibo de pago final' };
+
+function cargarRecibos() {
+  try {
+    const g = JSON.parse(localStorage.getItem('andrade_recibos') || '[]');
+    recibos = Array.isArray(g) ? g : [];
+  } catch (e) { recibos = []; }
+}
+
+function guardarRecibos() {
+  asegurarIds(recibos, 'rec');
+  localStorage.setItem('andrade_recibos', JSON.stringify(recibos));
+  nubeGuardarLista('recibos', recibos);
+}
+
+function reciboDe(tipo, ref) {
+  return recibos.find(r => r.tipo === tipo && String(r.ref) === String(ref)) || null;
+}
+function siguienteNumeroRecibo() {
+  return recibos.reduce((m, r) => Math.max(m, parseInt(r.numero, 10) || 0), 0) + 1;
+}
+function numeroReciboTexto(n) { return String(n).padStart(4, '0'); }
+function fechaLargaRecibo(iso) {
+  if (!iso) return '';
+  const d = new Date(iso + 'T12:00:00');
+  if (isNaN(d)) return iso;
+  return `${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()} de ${d.getFullYear()}`;
+}
+const dineroRecibo = n => '$' + (parseFloat(n) || 0).toFixed(2);
+
+// Texto del recibo, de usted, listo para WhatsApp (*negrita* de WhatsApp en el nombre)
+function textoRecibo(d) {
+  const metodo = METODOS_RECIBO[d.metodo] ? ` (${METODOS_RECIBO[d.metodo].toLowerCase()})` : '';
+  const l = [];
+  l.push('*Andrade Detailing Studio*');
+  l.push(`${TITULOS_RECIBO[d.tipo] || 'Recibo'} N.º ${d.numero ? numeroReciboTexto(d.numero) : '----'}`);
+  l.push(`Fecha: ${fechaLargaRecibo(d.fecha)}`);
+  l.push('');
+  if (d.cliente) l.push(`Cliente: ${d.cliente}`);
+  if (d.vehiculo) l.push(`Vehículo: ${d.vehiculo}`);
+  if (d.servicio) l.push(`Servicio: ${d.servicio}`);
+  if (d.tipo === 'anticipo' && d.fechaCita) l.push(`Fecha de la cita: ${fechaLargaRecibo(d.fechaCita)}`);
+  if (d.cliente || d.vehiculo || d.servicio || d.fechaCita) l.push('');
+  if (d.tipo === 'anticipo') {
+    l.push(`Total del servicio: ${dineroRecibo(d.total)}`);
+    l.push(`Anticipo recibido: ${dineroRecibo(d.pagado)}${metodo}`);
+    l.push(`Saldo pendiente: ${dineroRecibo(d.pendiente)}`);
+    l.push('');
+    l.push(REGLA_ANTICIPO_RECIBO);
+  } else if (d.tipo === 'saldo') {
+    l.push(`Total del servicio: ${dineroRecibo(d.total)}`);
+    l.push(`Anticipo pagado antes: ${dineroRecibo(d.anticipo)}${d.numeroAnticipo ? ` (recibo N.º ${numeroReciboTexto(d.numeroAnticipo)})` : ''}`);
+    l.push(`Pagado hoy: ${dineroRecibo(d.pagado)}${metodo}`);
+    l.push(`Saldo pendiente: ${dineroRecibo(0)}`);
+  } else {
+    l.push(`Total: ${dineroRecibo(d.total)}`);
+    l.push(`Pagado: ${dineroRecibo(d.pagado)}${metodo}`);
+    const falta = Math.max(0, (parseFloat(d.total) || 0) - (parseFloat(d.pagado) || 0));
+    if (falta > 0.004) l.push(`Saldo pendiente: ${dineroRecibo(falta)}`);
+  }
+  l.push('');
+  l.push('¡Gracias por su preferencia!');
+  return l.join('\n');
+}
+
+// Ventana del recibo. base: { tipo, ref, fecha, cliente, telefono, vehiculo, servicio, total, pagado,
+// metodo, pendiente, fechaCita, anticipo, numeroAnticipo, editable }
+function abrirRecibo(base) {
+  if (esTablet()) return;
+  const previo = reciboDe(base.tipo, base.ref);
+  const d = Object.assign({}, base);
+  if (previo) {
+    d.numero = previo.numero;
+    d.fecha = previo.fecha || d.fecha;
+    if (base.editable) {
+      if (previo.metodo) d.metodo = previo.metodo;
+      if (previo.monto != null) d.pagado = previo.monto;
+    }
+    if (!d.cliente && previo.cliente) d.cliente = previo.cliente;
+    if (!d.telefono && previo.telefono) d.telefono = previo.telefono;
+  }
+  if (!d.metodo) d.metodo = 'efectivo';
+  const numeroMostrar = d.numero || siguienteNumeroRecibo();
+
+  _modalRender(`
+    <div class="modal-title">${TITULOS_RECIBO[d.tipo]} N.º ${numeroReciboTexto(numeroMostrar)}</div>
+    <div class="modal-msg">${previo ? 'Este recibo ya se envió. Puede mandarlo otra vez con el mismo número.' : 'Se abre WhatsApp con el recibo y usted lo envía desde ahí.'}</div>
+    <div class="modal-field-label">Cliente</div>
+    <input type="text" class="modal-field-input" id="recCliente" value="${escHTML(d.cliente || '')}" placeholder="Nombre del cliente" autocomplete="off">
+    <div class="modal-field-label">WhatsApp del cliente</div>
+    <input type="tel" class="modal-field-input" id="recTelefono" value="${escHTML(d.telefono || '')}" placeholder="0000-0000">
+    ${d.editable ? `
+    <div class="modal-field-label">Pagó con</div>
+    <div class="caja-tipo-toggle" style="grid-template-columns: repeat(3, 1fr);" id="recMetodo">
+      ${Object.entries(METODOS_RECIBO).map(([k, t]) => `<button type="button" class="caja-tipo-btn${k === d.metodo ? ' activo' : ''}" data-metodo="${k}">${t}</button>`).join('')}
+    </div>
+    <div class="modal-field-label">Monto pagado</div>
+    <input type="number" inputmode="decimal" step="0.01" class="modal-field-input" id="recPagado" value="${(parseFloat(d.pagado) || 0).toFixed(2)}">
+    ` : ''}
+    <div class="es-texto recibo-texto" id="recTexto"></div>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-cancel" id="modalBtnCancelar">Cerrar</button>
+      <button class="modal-btn modal-btn-cancel" id="recCopiar">Copiar</button>
+      <button class="modal-btn modal-btn-primary" id="recWhatsApp" style="background:#25D366;">WhatsApp</button>
+    </div>
+  `);
+  document.getElementById('modalBox').classList.add('modal-largo');
+
+  const leer = () => {
+    d.cliente = document.getElementById('recCliente').value.trim();
+    d.telefono = document.getElementById('recTelefono').value.trim();
+    if (d.editable) {
+      const p = parseFloat(document.getElementById('recPagado').value);
+      d.pagado = isNaN(p) || p < 0 ? 0 : Math.round(p * 100) / 100;
+    }
+  };
+  const pintar = () => {
+    leer();
+    document.getElementById('recTexto').textContent = textoRecibo(Object.assign({}, d, { numero: numeroMostrar }));
+  };
+  ['recCliente', 'recPagado'].forEach(id => { const el = document.getElementById(id); if (el) el.oninput = pintar; });
+  document.querySelectorAll('#recMetodo [data-metodo]').forEach(b => {
+    b.onclick = () => {
+      d.metodo = b.dataset.metodo;
+      document.querySelectorAll('#recMetodo [data-metodo]').forEach(x => x.classList.toggle('activo', x === b));
+      pintar();
+    };
+  });
+  pintar();
+
+  // Guarda el recibo (y le da número si es nuevo) justo antes de mandarlo
+  const registrar = () => {
+    leer();
+    if (d.editable && !(d.pagado > 0)) { mostrarToast('Ingrese el monto pagado', 'error'); return null; }
+    let r = reciboDe(d.tipo, d.ref);
+    if (!r) {
+      r = { id: 'rec_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), numero: siguienteNumeroRecibo(), tipo: d.tipo, ref: String(d.ref), creado: new Date().toISOString() };
+      if (correoActual()) r.por = correoActual();
+      recibos.push(r);
+    }
+    Object.assign(r, {
+      fecha: d.fecha || hoyISO(), cliente: d.cliente || '', telefono: d.telefono || '',
+      servicio: d.servicio || '', monto: parseFloat(d.pagado) || 0, metodo: d.metodo || ''
+    });
+    guardarRecibos();
+    renderRecibos();
+    if (typeof renderListaVentasHoy === 'function') renderListaVentasHoy();
+    renderAnticipos();
+    return textoRecibo(Object.assign({}, d, { numero: r.numero }));
+  };
+
+  document.getElementById('modalBtnCancelar').onclick = cerrarModal;
+  document.getElementById('recCopiar').onclick = () => {
+    const texto = registrar();
+    if (!texto) return;
+    const fallo = () => modalTextoLargo('Recibo', 'Cópielo y mándelo al cliente.', { soloLectura: true, valor: texto });
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto).then(() => { cerrarModal(); mostrarToast('Recibo copiado'); }).catch(fallo);
+    } else fallo();
+  };
+  document.getElementById('recWhatsApp').onclick = () => {
+    const texto = registrar();
+    if (!texto) return;
+    const numero = numeroWhatsApp(d.telefono);
+    const url = numero ? `https://wa.me/${numero}?text=${encodeURIComponent(texto)}` : 'https://wa.me/?text=' + encodeURIComponent(texto);
+    cerrarModal();
+    const ventana = window.open(url, '_blank');
+    if (!ventana) window.location.href = url;
+  };
+}
+
+// Recibo de una venta del día abierto en Ventas
+function reciboDeVenta(idx) {
+  const dia = ventaDiaSeleccionado;
+  const v = (datos[dia] && datos[dia].ventasDetalle || [])[idx];
+  if (!v) return;
+  const c = v.clienteId ? getCliente(v.clienteId) : null;
+  const precio = parseFloat(v.precio) || 0;
+  abrirRecibo({
+    tipo: 'venta',
+    ref: refReciboVenta(v, dia, idx),
+    fecha: fechaISODelDia(dia),
+    cliente: c ? c.nombre : (v.clienteNombre || ''),
+    telefono: c ? c.telefono : '',
+    vehiculo: [v.vehiculo, v.notaVehiculo].filter(Boolean).join(' · '),
+    servicio: v.servicio,
+    total: precio,
+    pagado: precio,
+    metodo: 'efectivo',
+    editable: true
+  });
+}
+function refReciboVenta(v, dia, idx) {
+  return idDeVenta(v) || `venta_${yearActual}_${mesActual}_${dia}_${idx}_${normalizarTexto(v.servicio || '')}`;
+}
+
+// Recibo del anticipo (lo que dejó para apartar)
+function reciboDeAnticipo(id) {
+  const a = anticipos.find(x => String(x.id) === String(id));
+  if (!a) return;
+  abrirRecibo({
+    tipo: 'anticipo',
+    ref: a.id,
+    fecha: a.fechaAnticipo || hoyISO(),
+    cliente: a.cliente, telefono: a.telefono, servicio: a.servicio,
+    total: a.montoTotal, pagado: a.montoAnticipo, metodo: a.recibidoCon || 'efectivo',
+    pendiente: Math.max(0, (parseFloat(a.montoTotal) || 0) - (parseFloat(a.montoAnticipo) || 0)),
+    fechaCita: a.fechaServicio || ''
+  });
+}
+
+// Recibo del resto, cuando el anticipo se marca cobrado
+function reciboDeSaldo(id) {
+  const a = anticipos.find(x => String(x.id) === String(id));
+  if (!a) return;
+  const recAnt = reciboDe('anticipo', a.id);
+  abrirRecibo({
+    tipo: 'saldo',
+    ref: a.id,
+    fecha: a.fechaCobrado || hoyISO(),
+    cliente: a.cliente, telefono: a.telefono, servicio: a.servicio,
+    total: a.montoTotal, anticipo: a.montoAnticipo, numeroAnticipo: recAnt ? recAnt.numero : null,
+    pagado: parseFloat(a.cobradoResto) || Math.max(0, (parseFloat(a.montoTotal) || 0) - (parseFloat(a.montoAnticipo) || 0)),
+    metodo: a.cobradoCon || 'efectivo'
+  });
+}
+
+// Botón "Recibo" (o "Recibo N.º 0007" si ya se envió)
+function botonRecibo(tipo, ref, onclick, etiqueta, enviado) {
+  const r = reciboDe(tipo, ref);
+  return `<button class="cli-link-venta recibo-link solo-personal" onclick="${onclick}">${r ? (enviado || 'Recibo') + ' N.º ' + numeroReciboTexto(r.numero) : (etiqueta || '+ Recibo')}</button>`;
+}
+
+// Lista de recibos del mes en Caja: para revisar lo que cobró cada quien
+function quienRecibo(r) {
+  if (!r.por) return '';
+  const m = (typeof equipoLista !== 'undefined' ? equipoLista : []).find(x => x.correo === r.por);
+  return (m && m.nombre) || String(r.por).split('@')[0];
+}
+function renderRecibos() {
+  const cont = document.getElementById('listaRecibos');
+  if (!cont) return;
+  const delMes = recibos.filter(r => {
+    const d = new Date((r.fecha || '') + 'T12:00:00');
+    return !isNaN(d) && d.getFullYear() === yearActual && d.getMonth() === mesActual;
+  }).sort((a, b) => (parseInt(b.numero, 10) || 0) - (parseInt(a.numero, 10) || 0));
+  const total = delMes.reduce((s, r) => s + (parseFloat(r.monto) || 0), 0);
+  const efectivo = delMes.filter(r => r.metodo === 'efectivo').reduce((s, r) => s + (parseFloat(r.monto) || 0), 0);
+  const dato = document.getElementById('masDatoRecibos');
+  if (dato) dato.textContent = delMes.length ? `${delMes.length} este mes` : '';
+  if (!delMes.length) {
+    cont.innerHTML = `<div style="text-align:center; padding:24px; color:var(--muted2);">Todavía no hay recibos este mes. Se crean con el botón Recibo en cada venta o anticipo.</div>`;
+    return;
+  }
+  cont.innerHTML = `
+    <div class="recibos-resumen"><span>${delMes.length} recibo${delMes.length === 1 ? '' : 's'} · ${dineroRecibo(total)}</span><span>En efectivo: ${dineroRecibo(efectivo)}</span></div>
+    ${delMes.map(r => `
+      <div class="recibo-fila">
+        <span class="recibo-num">${numeroReciboTexto(r.numero)}</span>
+        <span class="recibo-info">
+          <strong>${escHTML(r.cliente || 'Sin nombre')}</strong>
+          <small>${formatoFechaCaja(r.fecha)} · ${r.tipo === 'anticipo' ? 'Anticipo' : r.tipo === 'saldo' ? 'Pago final' : escHTML(r.servicio || 'Venta')}${METODOS_RECIBO[r.metodo] ? ' · ' + METODOS_RECIBO[r.metodo] : ''}${quienRecibo(r) ? ' · ' + escHTML(quienRecibo(r)) : ''}</small>
+        </span>
+        <strong>${dineroRecibo(r.monto)}</strong>
+      </div>`).join('')}
+  `;
 }
 
 // Catálogo oficial de Andrade Detailing (tomado del catálogo de servicios de Juan, nov. 2026).
@@ -8698,6 +9014,7 @@ function renderListaVentasHoy() {
         <strong>${v.servicio}</strong>${v.vehiculo ? ` · ${v.vehiculo}` : ''}${v.notaVehiculo ? ` — ${v.notaVehiculo}` : ''}
         ${v.hora ? `<br><span style="font-size:11px; color:var(--muted2);">${v.hora}</span>` : ''}
         <br><button class="cli-link-venta solo-personal" onclick="clienteDeVenta(${idx})">${v.clienteNombre ? 'Cliente: ' + escHTML(v.clienteNombre) : '+ Cliente'}</button>
+        <span class="solo-personal recibo-sep">·</span>${botonRecibo('venta', refReciboVenta(v, dia, idx), `reciboDeVenta(${idx})`, '+ Recibo')}
       </span>
       <span style="display:flex; align-items:center; gap:10px;">
         <strong style="color:var(--text);">$${parseFloat(v.precio).toFixed(2)}</strong>
@@ -10325,7 +10642,7 @@ let migracionHecha = false;
 const nubeEstado = { meses: {}, listas: {}, docs: {} }; // último estado conocido en la nube (texto estable), para subir solo lo que cambió
 let nubeListeners = [];
 let ultimoVentasDia = null;      // { key, dia, items } del día escuchado en Ventas, para no pisarlo con la copia del mes
-const LISTAS_NUBE = ['caja', 'pagos', 'anticipos', 'clientes', 'inventario', 'desafios'];
+const LISTAS_NUBE = ['caja', 'pagos', 'anticipos', 'clientes', 'inventario', 'desafios', 'recibos'];
 
 function refMesNube(key) { return db.collection('andrade_meses').doc(key.replace(/^andrade_/, '')); }
 function refDatoNube(nombre) { return db.collection('andrade_datos').doc(nombre); }
@@ -10542,7 +10859,7 @@ function aplicarDatoDeNube(nombre, data) {
     Object.keys(items).forEach(id => { estado[id] = jsonEstable(items[id]); });
     nubeEstado.listas[nombre] = estado;
     const lista = listaDesdeMapa(items);
-    const actual = nombre === 'caja' ? caja : nombre === 'pagos' ? pagos : nombre === 'clientes' ? clientes : nombre === 'inventario' ? inventario : nombre === 'desafios' ? desafios : anticipos;
+    const actual = nombre === 'caja' ? caja : nombre === 'pagos' ? pagos : nombre === 'clientes' ? clientes : nombre === 'inventario' ? inventario : nombre === 'desafios' ? desafios : nombre === 'recibos' ? recibos : anticipos;
     if (jsonEstable(listaDesdeMapa(Object.fromEntries(actual.map(x => [String(x.id), x])))) === jsonEstable(lista)) return false;
     respaldarLocal('andrade_' + nombre, localStorage.getItem('andrade_' + nombre));
     if (nombre === 'caja') caja = lista;
@@ -10551,6 +10868,7 @@ function aplicarDatoDeNube(nombre, data) {
     if (nombre === 'clientes') clientes = lista;
     if (nombre === 'inventario') inventario = lista;
     if (nombre === 'desafios') desafios = lista;
+    if (nombre === 'recibos') recibos = lista;
     localStorage.setItem('andrade_' + nombre, JSON.stringify(lista));
     return true;
   }
@@ -11043,6 +11361,7 @@ function iniciarApp() {
   cargarMetas();
   cargarCatalogoVentas();
   cargarAnticipos();
+  cargarRecibos();
   cargarCaja();
   cargarPagos();
   cargarClientes();
